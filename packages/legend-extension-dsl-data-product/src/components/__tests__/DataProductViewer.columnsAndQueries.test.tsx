@@ -1102,12 +1102,12 @@ describe('DataProductViewer', () => {
         expect(sqlStep?.textContent).toContain('names ORDERS');
         expect(
           within(definition).getByText(
-            "The SQL is shown as one step, with no columns known, so the steps after it aren't checked.",
+            "Cube doesn't check the SQL, so its columns aren't known and the steps after it aren't checked.",
           ),
         ).toBeDefined();
         expect(logEvent).toHaveBeenCalledWith(
           DATA_PRODUCT_EVENT.SHOW_ACCESS_POINT_DEFINITION_FLOW,
-          expect.objectContaining({ steps: 2, sqlSteps: 1 }),
+          expect.objectContaining({ steps: 2, sqlSteps: 1, sqlOpened: 0 }),
         );
         expect(within(definition).queryByLabelText('SQL of a step')).toBeNull();
 
@@ -1127,6 +1127,80 @@ describe('DataProductViewer', () => {
           fireEvent.click(within(panel).getByText('Close'));
         });
         expect(within(definition).queryByLabelText('SQL of a step')).toBeNull();
+      });
+
+      test("draws the SQL as the steps of its SQL, from the engine's tree of it, and a click on one shows the SQL", async () => {
+        const reference = (name: string): PlainObject => ({
+          _type: 'qualifiedNameReference',
+          name: { parts: [name] },
+        });
+        const call = (name: string, values: PlainObject[]): PlainObject => ({
+          _type: 'functionCall',
+          arguments: values,
+          distinct: false,
+          name: { parts: [name] },
+          orderBy: [],
+        });
+        const { logEvent, dataProductViewerState } =
+          await setupDefinition(SQL_THEN_LIMIT);
+        // the engine's tree of the SQL, as its SQL parser writes it
+        const parse = createSpy(
+          dataProductViewerState.engineServerClient,
+          'SQLToJSON',
+        ).mockResolvedValue({
+          _type: 'query',
+          queryBody: {
+            _type: 'querySpecification',
+            from: [
+              {
+                _type: 'tableFunction',
+                functionCall: call('i', [
+                  {
+                    _type: 'stringLiteral',
+                    value: 'shop::ingest::OrdersIngest.ORDERS',
+                  },
+                ]),
+              },
+            ],
+            groupBy: [reference('STATUS')],
+            orderBy: [],
+            select: {
+              _type: 'select',
+              distinct: false,
+              selectItems: [
+                { _type: 'singleColumn', expression: reference('STATUS') },
+                {
+                  _type: 'singleColumn',
+                  alias: 'total',
+                  expression: call('sum', [reference('AMOUNT')]),
+                },
+              ],
+            },
+            windows: [],
+          },
+        });
+        const definition = await openDefinition();
+        // its data set, its Group by and its Select, then the limit
+        const steps = await findFlowNodes(definition, 4);
+        expect(parse.mock.calls).toEqual([[SQL]]);
+        expect(steps.map((step) => step.textContent)).toEqual([
+          expect.stringContaining('ORDERS'),
+          'Group bySTATUS',
+          'SelectSTATUS, total',
+          expect.stringContaining('Take first 10 row(s)'),
+        ]);
+        expect(logEvent).toHaveBeenCalledWith(
+          DATA_PRODUCT_EVENT.SHOW_ACCESS_POINT_DEFINITION_FLOW,
+          expect.objectContaining({ steps: 4, sqlSteps: 1, sqlOpened: 1 }),
+        );
+        await act(async () => {
+          fireEvent.click(guaranteeNonNullable(steps[1]));
+        });
+        const panel = await within(definition).findByLabelText('SQL of a step');
+        await act(async () => {
+          fireEvent.click(within(panel).getByLabelText('Copy SQL'));
+        });
+        expect(writeText).toHaveBeenLastCalledWith(SQL);
       });
     });
 
@@ -1549,7 +1623,7 @@ describe('DataProductViewer', () => {
         expect(sqlStep?.textContent).toContain('names ORDERS');
         expect(
           within(panel).getByText(
-            "The SQL is shown as one step, with no columns known, so the steps after it aren't checked.",
+            "Cube doesn't check the SQL, so its columns aren't known and the steps after it aren't checked.",
           ),
         ).toBeDefined();
         await act(async () => {
@@ -1560,6 +1634,66 @@ describe('DataProductViewer', () => {
           fireEvent.click(within(sqlPanel).getByLabelText('Copy SQL'));
         });
         expect(writeText).toHaveBeenLastCalledWith(VIEW_SQL);
+      });
+
+      test("draws a view written in SQL as the steps of its SQL, from the engine's tree of it", async () => {
+        const name = (column: string): PlainObject => ({
+          _type: 'qualifiedNameReference',
+          name: { parts: [column] },
+        });
+        const { producerInfo, dataProductViewerState } =
+          await setupProducerInfo({
+            isOwner: true,
+            loadIngestDefinition: loadIngestWithSqlView,
+          });
+        // the engine's tree of the view's SQL, as its SQL grammar writes it
+        const parse = createSpy(
+          dataProductViewerState.engineServerClient,
+          'SQLToJSON',
+        ).mockResolvedValue({
+          _type: 'query',
+          queryBody: {
+            _type: 'querySpecification',
+            from: [
+              {
+                _type: 'tableFunction',
+                functionCall: {
+                  _type: 'functionCall',
+                  arguments: [
+                    { _type: 'stringLiteral', value: `${INGEST}.ORDERS` },
+                  ],
+                  distinct: false,
+                  name: { parts: ['i'] },
+                  orderBy: [],
+                },
+              },
+            ],
+            groupBy: [],
+            orderBy: [],
+            select: {
+              _type: 'select',
+              distinct: false,
+              selectItems: [{ _type: 'allColumns' }],
+            },
+            where: {
+              _type: 'comparisonExpression',
+              left: name('STATUS'),
+              operator: 'EQUAL',
+              right: { _type: 'stringLiteral', value: 'OPEN' },
+            },
+            windows: [],
+          },
+        });
+        const panel = await openViewPanel(producerInfo, 'OPEN_ORDERS');
+        // its data set, its Where and its Select, then the limit
+        const steps = await findFlowNodes(panel, 4);
+        expect(parse.mock.calls).toEqual([[VIEW_SQL]]);
+        expect(steps.map((step) => step.textContent)).toEqual([
+          expect.stringContaining('ORDERS'),
+          "WhereSTATUS = 'OPEN'",
+          'Selectall columns',
+          expect.stringContaining('Take first 10 row(s)'),
+        ]);
       });
 
       test('opens the calls of user-defined functions in a view into containers, and shows their Pure', async () => {
