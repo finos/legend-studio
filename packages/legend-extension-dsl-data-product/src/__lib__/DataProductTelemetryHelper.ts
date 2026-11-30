@@ -118,8 +118,10 @@ export type DefinitionFlow_TelemetryData = {
   functionCallsClosed: Record<string, number>;
   scalarFunctionSteps: number;
   functionsUnloaded: boolean;
-  /** How many of its steps are SQL, `#SQL{…}#`, each one box */
+  /** How many SQL, `#SQL{…}#`, it holds */
   sqlSteps: number;
+  /** How many of its SQL are drawn as the steps of their SQL, not one box */
+  sqlOpened: number;
 };
 
 /** Why Legend Cube can't read a definition, so it shows as Pure */

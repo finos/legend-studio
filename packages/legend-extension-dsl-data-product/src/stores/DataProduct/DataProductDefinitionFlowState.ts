@@ -60,10 +60,12 @@ export interface DataProductShownFunction {
 
 /**
  * A definition as Legend Cube's flow, read-only: an access point's, or a
- * materialized view's. Its function is read into steps in the browser, with
- * no engine call, once: Cube's code loads first, then the user-defined
- * functions it calls, which open into containers, then the ingest
- * definitions it reads, which type the columns of their data sets. Cube
+ * materialized view's. Its function is read into steps in the browser, once:
+ * Cube's code loads first, then the user-defined functions it calls, which
+ * open into containers, then, for a definition that holds SQL, `#SQL{…}#`,
+ * the engine's tree of the SQL, which Cube draws as steps, then the ingest
+ * definitions it reads, which type the columns of their data sets. The SQL's
+ * tree is the only engine call. Cube
  * reads all of a definition or none of it: what it can't read yet is
  * refused, and shows as Pure.
  */
@@ -172,12 +174,23 @@ export class DataProductDefinitionFlowState {
           );
         }
       }
+      // the engine's tree of the SQL it holds, `#SQL{…}#`, which Cube draws
+      // as steps; SQL with no tree is one box
+      const sqlTrees = (yield this.loadSqlTrees(
+        entry.findCubeDefinitionSql(lambda, { functions }),
+      )) as Map<string, PlainObject>;
+      const getSqlTree = (sql: string): PlainObject | undefined =>
+        sqlTrees.get(sql);
       const ingestDefinitions = (yield this.loadIngestDefinitions(
-        entry.findCubeDefinitionIngestDefinitions(lambda, { functions }),
+        entry.findCubeDefinitionIngestDefinitions(lambda, {
+          functions,
+          getSqlTree,
+        }),
       )) as Map<string, PlainObject>;
       const reading = entry.readCubeDefinition(lambda, {
         getIngestDefinition: (path) => ingestDefinitions.get(path),
         functions,
+        getSqlTree,
       });
       if (reading.kind === 'flow') {
         this.definitionFlow = {
@@ -205,6 +218,7 @@ export class DataProductDefinitionFlowState {
           scalarFunctionSteps: reading.scalarFunctions.size,
           functionsUnloaded,
           sqlSteps: reading.sqlIslands.length,
+          sqlOpened: reading.sqlIslands.filter((island) => island.steps).length,
         });
       } else {
         this.definitionFlow = {
@@ -222,6 +236,36 @@ export class DataProductDefinitionFlowState {
     } finally {
       this.readingDefinitionFlowState.complete();
     }
+  }
+
+  /**
+   * The engine's tree of each SQL, by the SQL, as its SQL grammar reads it:
+   * one the engine fails to parse, or has no route for, is left out, and its
+   * SQL is drawn as one box
+   */
+  private async loadSqlTrees(
+    sqls: string[],
+  ): Promise<Map<string, PlainObject>> {
+    const trees = new Map<string, PlainObject>();
+    const client = this.viewerState.engineServerClient;
+    const loaded = await Promise.allSettled(
+      sqls.map((sql) => client.SQLToJSON(sql)),
+    );
+    loaded.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        trees.set(guaranteeNonNullable(sqls[index]), result.value);
+      } else {
+        this.viewerState.applicationStore.logService.warn(
+          LogEvent.create(APPLICATION_EVENT.GENERIC_FAILURE),
+          `Unable to parse the SQL of ${this.subject} for its flow: ${
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason)
+          }`,
+        );
+      }
+    });
+    return trees;
   }
 
   /**
