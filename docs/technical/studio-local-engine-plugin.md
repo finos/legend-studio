@@ -189,8 +189,7 @@ Each local call records an `engine.local-engine.call` event, and an unavailable 
 
 ## Rules a local engine must keep
 
-- **Same request, same answer.** The engine receives what the server would and answers the route's own status and body, error JSON included. Studio commits the JSON a parse returns, so a difference from the server's JSON is a difference in what users commit. The whole answer counts, not only the part the workspace editor reads: the showcase viewer keeps the section index a parse returns, which holds the code's `import` lines, where the workspace editor drops it.
-- **Refuse rather than guess.** When the engine can't do something the server can, it should mark the answer as a refusal, so the call runs on the server, rather than answer differently.
+- **Same request, same answer.** The engine receives what the server would and answers the route's own status and body, error JSON included. Studio commits the JSON a parse returns, so a difference from the server's JSON is a difference in what users commit.- **Refuse rather than guess.** When the engine can't do something the server can, it should mark the answer as a refusal, so the call runs on the server, rather than answer differently.
 - **`isAvailable()` is about the browser, not the call.** It decides once per session whether the engine can run here. It must not depend on any call's content.
 - **Nothing loaded early.** Anything heavy belongs behind a dynamic `import()`.
 
