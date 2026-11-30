@@ -30,7 +30,7 @@
     "publish:snapshot": "node ../../scripts/release/publishDevSnapshot.js"
   },
   "dependencies": {
-    "@babel/core": "7.26.10",
+    "@babel/core": "7.29.6",
     "@babel/helper-plugin-utils": "7.26.5",
     "@babel/plugin-syntax-import-attributes": "7.26.0",
     "@babel/preset-env": "7.26.9",

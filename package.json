@@ -117,7 +117,7 @@
   "devDependencies": {
     "@actions/core": "1.11.1",
     "@actions/github": "6.0.0",
-    "@babel/core": "7.26.10",
+    "@babel/core": "7.29.6",
     "@changesets/cli": "2.28.1",
     "@finos/babel-preset-legend-studio": "workspace:*",
     "@finos/eslint-plugin-legend-studio": "workspace:*",
