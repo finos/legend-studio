@@ -14,16 +14,18 @@ Unlike the query builder envelope, Studio's `sourceInfo` is **nested** — it li
 
 `sourceType` is the discriminator:
 
-| `sourceType`                             | Emitted from                            | Additional fields                                                                                                  |
-| ---------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `legend-source-studio-project-workspace` | Standard workspace editor (main Studio) | `projectId`, `workspaceId`, `workspaceType`, `userId?` (USER workspaces only), `source?`, `patchReleaseVersionId?` |
-| `legend-source-studio-showcase`          | Showcase viewer                         | `showcasePath`                                                                                                     |
+| `sourceType`                             | Emitted from                             | Additional fields                                                                                                                                              |
+| ---------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `legend-source-studio-project-workspace` | Standard workspace editor (main Studio)  | `projectId`, `workspaceId`, `workspaceType`, `userId?` (USER workspaces only), `source?`, `patchReleaseVersionId?`                                             |
+| `legend-source-studio-showcase`          | Showcase viewer                          | `showcasePath`                                                                                                                                                 |
+| `legend-source-project-projectId`        | Project viewer opened by project ID      | `projectId`, `groupId?`, `artifactId?` (from the project configuration, once it is loaded), `versionId?` (the version or revision shown; absent on the latest) |
+| `legend-source-project-gav`              | Project viewer opened by GAV coordinates | `groupId`, `artifactId`, `versionId`                                                                                                                           |
 
-Fields on the two variants live in [StandardEditorMode.ts](packages/legend-application-studio/src/stores/editor/StandardEditorMode.ts) (`WorkspaceProjectQuerySDLC`) and [ShowcaseViewerEditorMode.ts](packages/legend-application-studio/src/stores/showcase/ShowcaseViewerEditorMode.ts) (`ShowcaseViewerQuerySDLC`).
+Fields on the first two variants live in [StandardEditorMode.ts](packages/legend-application-studio/src/stores/editor/StandardEditorMode.ts) (`WorkspaceProjectQuerySDLC`) and [ShowcaseViewerEditorMode.ts](packages/legend-application-studio/src/stores/showcase/ShowcaseViewerEditorMode.ts) (`ShowcaseViewerQuerySDLC`). The project viewer's two live in [LegendSourceInfo.ts](packages/legend-storage/src/LegendSourceInfo.ts) (`LegendProjectIdSourceInfo`, `LegendGAVSourceInfo`) and are filled by [ProjectViewerEditorMode.ts](packages/legend-application-studio/src/stores/project-view/ProjectViewerEditorMode.ts).
 
 ### Gotchas
 
-- **`sourceInfo` may be absent.** Events fired before the editor mode initializes (e.g. very early failures, and the read-only project viewer / GAV viewer surfaces which do not emit a source info yet) carry no `sourceInfo`. Filter for it explicitly if a dashboard must scope to workspace edits: `WHERE data.sourceInfo.sourceType = 'legend-source-studio-project-workspace'`.
+- **`sourceInfo` may be absent.** Events fired before the editor mode initializes (e.g. very early failures, or a project viewer opened by project ID that has not fetched its project yet) carry no `sourceInfo`. Filter for it explicitly if a dashboard must scope to workspace edits: `WHERE data.sourceInfo.sourceType = 'legend-source-studio-project-workspace'`.
 - **Non-editor events omit it by design.** Virtual assistant events, showcase manager launches, and search-initiated events fire outside any editor context and do not attach `sourceInfo`.
 - **`userId` marks USER workspaces only.** GROUP workspaces have no owner, so `userId` is undefined — do not use it as a user-activity proxy.
 - **Patch branches show up as `patchReleaseVersionId`.** A non-null value means the workspace targets a patch branch, not `main`.
