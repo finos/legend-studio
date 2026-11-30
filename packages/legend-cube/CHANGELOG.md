@@ -1,5 +1,13 @@
 # @finos/legend-cube
 
+## 0.0.14
+
+### Patch Changes
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - The lambda reader reads the engine's SQL island, `#SQL{…}#`, as a source (`sqlAccessor` in the IR, its SQL kept as written): the lets its SQL reads by name, `var('name')`, are its step's inputs, read before it, and the lambda's parameters it reads are noted. A host's `CubeSourceStep.create` is given how many inputs the step takes, and may return any step.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - The lambda reader lets a host read a source as steps of its own: `bindSource` may answer with a relation (`CubeSourceRelation`), read in the source's place, e.g. the clauses of an SQL island whose SQL the host has parsed. `isCubeRowsLet` says whether a let binds rows.
+
 ## 0.0.13
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @finos/legend-cube-builder
 
+## 0.0.21
+
+### Patch Changes
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow draws the engine's SQL island, `#SQL{…}#`, as one step holding its SQL where it refused the whole definition: `sqlIslands` on the reading, `onShowSql` on `CubeDefinitionFlow`, and `describeCubeDefinitionUncheckedSql` for the host's note. A function whose SQL reads one of its values by name stays one box. Import Pure refuses SQL with its own message. Fix: with a host's functions loaded, the ingest definition of a data set read inside a `let` was not found, so its columns were not known.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow draws the engine's SQL island, `#SQL{…}#`, as a container of the steps its SQL says, its sources then its clauses in the order they run, when the host gives the engine's tree of the SQL (`getSqlTree`, for the SQL `findCubeDefinitionSql` lists). Cube checks none of the clauses. Without a tree, or with SQL Cube has no steps for, the island stays one box. The note for the steps after SQL no longer says SQL is one step.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow no longer says a materialized view's columns couldn't be loaded. `readCubeDefinition` lists the views a definition reads apart (`materializedViews`), as Cube doesn't type a view yet, and `describeCubeDefinitionMaterializedViews` gives the note for them; a view's tooltip says so too. An access point's Definition panel (Marketplace, and Studio's data product preview) and the ingest definition Overview show that note, and keep "Couldn't load the columns" for a data set whose ingest definition the host doesn't have. The access point flow's telemetry lists the views (`materializedViews`).
+
 ## 0.0.20
 
 ## 0.0.19
