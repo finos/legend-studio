@@ -280,7 +280,6 @@ export const PermitDataAccessRequestTask =
                     ),
                   )
                 }
-                onRefresh={handleRefresh}
                 isReadOnly={true}
               />
             </div>

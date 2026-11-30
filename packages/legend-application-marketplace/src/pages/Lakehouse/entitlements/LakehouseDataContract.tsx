@@ -425,7 +425,6 @@ export const LakehouseDataContractTask =
                   )
                 }
                 initialSelectedUser={initialUser}
-                onRefresh={handleRefresh}
                 isReadOnly={true}
                 dataProductEnvironment={dataProductEnvironment}
               />

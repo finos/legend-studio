@@ -110,6 +110,17 @@ export class V1_LiteDataContractWithUserStatus {
   user!: string;
 }
 
+export class V1_UserStatusWithPendingTask {
+  user!: string;
+  status!: V1_EnrichedUserApprovalStatus;
+  pendingTaskWithAssignees!: V1_PendingTaskWithAssignees | null;
+}
+
+export class V1_ContractUserStatusesResponse {
+  contract?: V1_LiteDataContract | undefined;
+  userStatuses: V1_UserStatusWithPendingTask[] = [];
+}
+
 // -------------------------------------- Data Contract Approval ---------------------------------------
 
 export enum V1_EnrichedUserApprovalStatus {
@@ -237,6 +248,7 @@ export class V1_DataRequestUserEventRecord extends V1_PendingTaskRecord {
 export class V1_PendingTasksResponse {
   privilegeManager: V1_ContractUserEventRecord[] = [];
   dataOwner: V1_ContractUserEventRecord[] = [];
+  contracts = new Map<string, V1_LiteDataContract>();
 }
 
 export class V1_TaskStatusChangeResponse {

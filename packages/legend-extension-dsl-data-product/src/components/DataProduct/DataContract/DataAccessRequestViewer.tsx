@@ -663,7 +663,7 @@ export const DataAccessRequestContent = observer(
     const [showEscalationModal, setShowEscalationModal] = useState(false);
 
     useEffect(() => {
-      if (!viewerState.initializationState.hasCompleted) {
+      if (viewerState.initializationState.isInInitialState) {
         setIsLoading(true);
         flowResult(viewerState.init(tokenRef.current))
           .catch(viewerState.applicationStore.alertUnhandledError)
@@ -672,7 +672,7 @@ export const DataAccessRequestContent = observer(
     }, [
       viewerState,
       viewerState.initializationState,
-      viewerState.initializationState.hasCompleted,
+      viewerState.initializationState.isInInitialState,
       viewerState.applicationStore.alertUnhandledError,
     ]);
 
@@ -692,7 +692,6 @@ export const DataAccessRequestContent = observer(
 
     const refresh = async (): Promise<void> => {
       setIsLoading(true);
-      viewerState.initializationState.reset();
       await Promise.resolve(onRefresh?.())
         .then(() => flowResult(viewerState.init(tokenRef.current)))
         .catch(viewerState.applicationStore.alertUnhandledError)

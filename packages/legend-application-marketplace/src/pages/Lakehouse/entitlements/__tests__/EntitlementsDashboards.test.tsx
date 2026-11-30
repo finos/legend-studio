@@ -86,9 +86,14 @@ const setupEntitlementsRenderTest = async (
 
   createSpy(
     mockedStore.lakehouseContractServerClient,
-    'getDataProductByIdAndDID',
-  ).mockImplementation(async (_resourceId: string, deploymentId: number) =>
-    createMockDataProductDetailsResponse(deploymentId),
+    'getDataProductsByIdsAndDIDs',
+  ).mockImplementation(
+    async (dataProductRefs: { id: string; deploymentId: number }[]) => ({
+      dataProducts: dataProductRefs.flatMap(
+        (ref) =>
+          createMockDataProductDetailsResponse(ref.deploymentId).dataProducts,
+      ),
+    }),
   );
 
   await TEST__setUpMarketplaceLakehouse(

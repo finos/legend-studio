@@ -51,6 +51,8 @@ import {
   V1_TerminalProvisionPayload,
   V1_LiteDataContractWithUserStatus,
   V1_LiteDataContractsPaginatedResponse,
+  V1_UserStatusWithPendingTask,
+  V1_ContractUserStatusesResponse,
 } from '../../../../lakehouse/entitlements/V1_ConsumerEntitlements.js';
 import type { PureProtocolProcessorPlugin } from '../../../../../PureProtocolProcessorPlugin.js';
 import {
@@ -168,6 +170,52 @@ export const V1_liteDataContractWithUserStatusModelSchema = (
     user: primitive(),
   });
 
+export const V1_userStatusWithPendingTaskModelSchema = createModelSchema(
+  V1_UserStatusWithPendingTask,
+  {
+    user: primitive(),
+    status: primitive(),
+    pendingTaskWithAssignees: optional(
+      usingModelSchema(V1_pendingTaskWithAssigneesModelSchema),
+    ),
+  },
+);
+
+export const V1_contractUserStatusesResponseModelSchema = (
+  plugins: PureProtocolProcessorPlugin[],
+) =>
+  createModelSchema(V1_ContractUserStatusesResponse, {
+    contract: optional(
+      usingModelSchema(V1_liteDataContractModelSchema(plugins)),
+    ),
+    userStatuses: customListWithSchema(V1_userStatusWithPendingTaskModelSchema),
+  });
+
+export const V1_contractUserStatusesResponseToLiteDataContractsWithUserStatus =
+  (
+    json: PlainObject<V1_ContractUserStatusesResponse>,
+    plugins: PureProtocolProcessorPlugin[],
+  ): V1_LiteDataContractWithUserStatus[] => {
+    const response = deserialize(
+      V1_contractUserStatusesResponseModelSchema(plugins),
+      json,
+    );
+    const contract = response.contract;
+    if (!contract) {
+      return [];
+    }
+    return response.userStatuses.map((userStatus) => {
+      const liteDataContractWithUserStatus =
+        new V1_LiteDataContractWithUserStatus();
+      liteDataContractWithUserStatus.contractResultLite = contract;
+      liteDataContractWithUserStatus.status = userStatus.status;
+      liteDataContractWithUserStatus.pendingTaskWithAssignees =
+        userStatus.pendingTaskWithAssignees;
+      liteDataContractWithUserStatus.user = userStatus.user;
+      return liteDataContractWithUserStatus;
+    });
+  };
+
 export const V1_contractUserEventPrivilegeManagerPayloadModelSchema =
   createModelSchema(V1_ContractUserEventPrivilegeManagerPayload, {
     type: primitive(),
@@ -249,15 +297,31 @@ export const V1_taskResponseModelSchema = createModelSchema(V1_TaskResponse, {
   tasks: customListWithSchema(V1_taskMetadataModelSchema),
 });
 
-export const V1_pendingTasksResponseModelSchema = createModelSchema(
-  V1_PendingTasksResponse,
-  {
+export const V1_pendingTasksResponseModelSchema = (
+  plugins: PureProtocolProcessorPlugin[],
+) =>
+  createModelSchema(V1_PendingTasksResponse, {
     privilegeManager: customListWithSchema(
       V1_contractUserEventRecordModelSchema,
     ),
     dataOwner: customListWithSchema(V1_contractUserEventRecordModelSchema),
-  },
-);
+    contracts: custom(
+      (val: Map<string, V1_LiteDataContract>) =>
+        Object.fromEntries(
+          Array.from(val.entries()).map(([id, contract]) => [
+            id,
+            serialize(V1_liteDataContractModelSchema(plugins), contract),
+          ]),
+        ),
+      (val: Record<string, PlainObject<V1_LiteDataContract>> | null) =>
+        new Map(
+          Object.entries(val ?? {}).map(([id, contract]) => [
+            id,
+            deserialize(V1_liteDataContractModelSchema(plugins), contract),
+          ]),
+        ),
+    ),
+  });
 
 export const V1_TaskStatusChangeResponseModelSchema = createModelSchema(
   V1_TaskStatusChangeResponse,

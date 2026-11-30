@@ -37,12 +37,14 @@ import type {
   V1_LiteDataContractsPaginatedResponse,
   V1_LiteDataContractsResponse,
   V1_LiteDataContractWithUserStatus,
+  V1_ContractUserStatusesResponse,
   V1_LiteDataRequestsResponse,
   V1_PaginationMetadataRecord,
   V1_PendingDataRequestTasksResponse,
   V1_PendingTasksResponse,
   V1_TaskResponse,
   V1_TaskStatus,
+  V1_TaskStatusChangeResponse,
   V1_User,
   V1_UserPendingContractsRecord,
   V1_UserPendingContractsResponse,
@@ -109,6 +111,29 @@ export class LakehouseContractServerClient extends AbstractServerClient {
       this._token(token),
     );
 
+  getDataContractsByIds = (
+    ids: string[],
+    withMembers: boolean,
+    token: string | undefined,
+  ): Promise<PlainObject<V1_DataContractsResponse>> =>
+    this.post(
+      `${this._dataContractsReader()}/query/byIds?withMembers=${withMembers}`,
+      ids,
+      undefined,
+      this._token(token),
+    );
+
+  getApprovedWorkforceUsersForDataProduct = (
+    resource: string,
+    did: number,
+    token: string | undefined,
+  ): Promise<Record<string, PlainObject<V1_User>[]>> =>
+    this.get(
+      `${this._dataContractsReader()}/approvedWorkforceUsers/resource/${encodeURIComponent(resource)}/did/${encodeURIComponent(did)}`,
+      {},
+      this._token(token),
+    );
+
   getApprovedWorkforceUsersForAPG = (
     resource: string,
     did: number,
@@ -168,6 +193,18 @@ export class LakehouseContractServerClient extends AbstractServerClient {
     );
   };
 
+  getContractsForUserOnDataProduct = (
+    user: string,
+    dataProductId: string,
+    deploymentId: number,
+    token: string | undefined,
+  ): Promise<PlainObject<V1_LiteDataContractWithUserStatus>[]> =>
+    this.get(
+      `${this._dataContractsReader()}/user/${encodeURIComponent(user)}/resource/${encodeURIComponent(dataProductId)}/did/${encodeURIComponent(deploymentId)}`,
+      {},
+      this._token(token),
+    );
+
   getContractsCreatedByUser = (
     user: string,
     token: string | undefined,
@@ -178,6 +215,16 @@ export class LakehouseContractServerClient extends AbstractServerClient {
       this._token(token),
     );
   };
+
+  getContractUserStatuses = (
+    contractId: string,
+    token: string | undefined,
+  ): Promise<PlainObject<V1_ContractUserStatusesResponse>> =>
+    this.get(
+      `${this._dataContractsReader()}/${encodeURIComponent(contractId)}/userStatuses`,
+      {},
+      this._token(token),
+    );
 
   getPendingContracts = (
     user: string | undefined,
@@ -294,6 +341,24 @@ export class LakehouseContractServerClient extends AbstractServerClient {
       { justification },
     );
 
+  approveTasks = (
+    ids: string[],
+    token: string | undefined,
+    justification: string | undefined,
+  ): Promise<Record<string, PlainObject<V1_TaskStatusChangeResponse>>> =>
+    this.post(`${this._tasks()}/approve`, ids, undefined, this._token(token), {
+      justification,
+    });
+
+  denyTasks = (
+    ids: string[],
+    token: string | undefined,
+    justification: string,
+  ): Promise<Record<string, PlainObject<V1_TaskStatusChangeResponse>>> =>
+    this.post(`${this._tasks()}/deny`, ids, undefined, this._token(token), {
+      justification,
+    });
+
   // --------------------------------- Data Access Requests --------------------------------------
 
   private _dataAccessRequests = (): string => `${this.baseUrl}/datarequests`;
@@ -337,6 +402,17 @@ export class LakehouseContractServerClient extends AbstractServerClient {
     this.get(
       `${this._dataAccessRequests()}/${encodeURIComponent(accessRequestId)}/withWorkflow`,
       {},
+      this._token(token),
+    );
+
+  getDataAccessRequestsWithWorkflow = (
+    accessRequestIds: string[],
+    token: string | undefined,
+  ): Promise<PlainObject<V1_DataRequestsWithWorkflowResponse>> =>
+    this.post(
+      `${this._dataAccessRequests()}/withWorkflow/query/byIds`,
+      accessRequestIds,
+      undefined,
       this._token(token),
     );
 
@@ -554,6 +630,17 @@ export class LakehouseContractServerClient extends AbstractServerClient {
     this.get(
       `${this._dataProductsReader()}/${dataProductId}/deployments/${deploymentId}`,
       {},
+      this._token(token),
+    );
+
+  getDataProductsByIdsAndDIDs = (
+    dataProductRefs: { id: string; deploymentId: number }[],
+    token: string | undefined,
+  ): Promise<PlainObject<V1_EntitlementsDataProductDetailsResponse>> =>
+    this.post(
+      `${this._dataProductsReader()}/query/byKeys`,
+      dataProductRefs,
+      undefined,
       this._token(token),
     );
 

@@ -2650,7 +2650,7 @@ describe('DataProductViewer', () => {
   });
 
   describe('Contract fetch optimization', () => {
-    test('fetches the full contract only for the user contract returned by getContractsForUser', async () => {
+    test('fetches the full contract only for the user contract returned by getContractsForUserOnDataProduct', async () => {
       const mockLiteContracts: V1_LiteDataContract[] = [
         {
           description: 'Test approved contract',
@@ -2765,20 +2765,15 @@ describe('DataProductViewer', () => {
           mockDataContracts,
         );
 
-      const getDataContractSpy = createSpy(
+      const getDataContractsByIdsSpy = createSpy(
         guaranteeNonNullable(dataProductDataAccessState)
           .lakehouseContractServerClient,
-        'getDataContract',
-      ).mockImplementation(async (id: string) => {
-        const matchingContract = mockDataContracts.find(
-          (_contract) => _contract.guid === id,
-        );
-        return {
-          dataContracts: matchingContract
-            ? [{ dataContract: matchingContract }]
-            : [],
-        };
-      });
+        'getDataContractsByIds',
+      ).mockImplementation(async (ids: string[]) => ({
+        dataContracts: mockDataContracts
+          .filter((_contract) => ids.includes(_contract.guid))
+          .map((dataContract) => ({ dataContract })),
+      }));
 
       await act(async () => {
         await guaranteeNonNullable(dataProductDataAccessState).fetchContracts(
@@ -2787,15 +2782,100 @@ describe('DataProductViewer', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
 
-      expect(getDataContractSpy).toHaveBeenCalledWith(
-        'test-approved-contract-id',
-        true,
-        undefined,
+      expect(getDataContractsByIdsSpy).toHaveBeenCalled();
+      getDataContractsByIdsSpy.mock.calls.forEach(([ids, withMembers]) => {
+        expect(ids).toEqual(['test-approved-contract-id']);
+        expect(withMembers).toBe(false);
+      });
+    });
+
+    test('reports a failed bulk contract lookup once and does not fetch contracts one by one', async () => {
+      const mockLiteContracts: V1_LiteDataContract[] = [
+        {
+          description: 'Test approved contract',
+          guid: 'test-approved-contract-id',
+          version: 0,
+          state: V1_ContractState.COMPLETED,
+          members: [],
+          consumer: {
+            _type: V1_OrganizationalScopeType.AdHocTeam,
+            users: [
+              {
+                name: 'test-consumer-user-id',
+                type: V1_UserType.WORKFORCE_USER,
+              },
+            ],
+          },
+          createdBy: 'test-user',
+          createdAt: '2025-12-22T15:18:41.998+00:00',
+          resourceId: 'MOCK_SDLC_DATAPRODUCT',
+          resourceType: V1_ResourceType.ACCESS_POINT_GROUP,
+          deploymentId: 11111,
+          accessPointGroup: 'GROUP1',
+        },
+      ];
+      const mockDataContracts: V1_DataContract[] = [
+        {
+          description: 'Test approved contract',
+          guid: 'test-approved-contract-id',
+          version: 0,
+          state: V1_ContractState.COMPLETED,
+          members: [],
+          consumer: {
+            _type: V1_OrganizationalScopeType.AdHocTeam,
+            users: [
+              {
+                name: 'test-consumer-user-id',
+                type: V1_UserType.WORKFORCE_USER,
+              },
+            ],
+          },
+          createdBy: 'test-user',
+          createdAt: '2025-12-22T15:18:41.998+00:00',
+          resource: {
+            _type: V1_AccessPointGroupReferenceType.AccessPointGroupReference,
+            accessPointGroup: 'GROUP1',
+            dataProduct: {
+              name: 'MOCK_SDLC_DATAPRODUCT',
+              owner: {
+                appDirId: 12345,
+              },
+            },
+          },
+        },
+      ];
+
+      const { dataProductDataAccessState } =
+        await setupLakehouseDataProductTest(
+          mockSDLCDataProduct,
+          mockEntitlementsSDLCDataProduct,
+          mockLiteContracts,
+          mockDataContracts,
+        );
+      const dataAccessState = guaranteeNonNullable(dataProductDataAccessState);
+      createSpy(
+        dataAccessState.lakehouseContractServerClient,
+        'getDataContractsByIds',
+      ).mockRejectedValue(new Error('bulk lookup failed'));
+      const getDataContractSpy = createSpy(
+        dataAccessState.lakehouseContractServerClient,
+        'getDataContract',
       );
-      expect(getDataContractSpy).not.toHaveBeenCalledWith(
-        'test-system-account-contract-id',
-        true,
-        undefined,
+      getDataContractSpy.mockClear();
+      const notifyErrorSpy = createSpy(
+        dataAccessState.applicationStore.notificationService,
+        'notifyError',
+      );
+
+      await act(async () => {
+        await dataAccessState.fetchContracts(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(getDataContractSpy).not.toHaveBeenCalled();
+      expect(notifyErrorSpy).toHaveBeenCalledTimes(1);
+      expect(notifyErrorSpy).toHaveBeenCalledWith(
+        'Error fetching your access to access point group GROUP1: bulk lookup failed',
       );
     });
 
@@ -2806,7 +2886,7 @@ describe('DataProductViewer', () => {
 
       // The user has a contract for a *different* data product but with the
       // same access point group name. This contract is what
-      // `getContractsForUser` will return.
+      // `getContractsForUserOnDataProduct` will return.
       const otherDataProductUserContract: V1_LiteDataContract = {
         description: 'User contract for a different data product',
         guid: 'other-data-product-user-contract-id',
@@ -2844,11 +2924,11 @@ describe('DataProductViewer', () => {
         dataProductDataAccessState,
       ).lakehouseContractServerClient;
 
-      // Override `getContractsForUser` to return the contract belonging to a
+      // Override `getContractsForUserOnDataProduct` to return the contract belonging to a
       // different data product but with a matching access point group name.
       createSpy(
         lakehouseContractServerClient,
-        'getContractsForUser',
+        'getContractsForUserOnDataProduct',
       ).mockResolvedValue([
         {
           contractResultLite: otherDataProductUserContract,
@@ -2857,25 +2937,12 @@ describe('DataProductViewer', () => {
         },
       ]);
 
-      const getDataContractSpy = createSpy(
-        lakehouseContractServerClient,
-        'getDataContract',
-      ).mockResolvedValue({ dataContracts: [] });
-
       await act(async () => {
         await guaranteeNonNullable(dataProductDataAccessState).fetchContracts(
           () => undefined,
         );
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-
-      // The user's contract belongs to a different data product, so we should
-      // NOT fetch the full contract for it.
-      expect(getDataContractSpy).not.toHaveBeenCalledWith(
-        'other-data-product-user-contract-id',
-        true,
-        undefined,
-      );
 
       // No associated user contract should have been resolved for any APG of
       // the current data product.

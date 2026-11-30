@@ -34,6 +34,7 @@ import {
   V1_CreateContractSubscriptionInputModelSchema,
   V1_DataContract,
   V1_DataContractApprovedUsersResponseModelSchema,
+  V1_UserModelSchema,
   V1_dataSubscriptionModelSchema,
   V1_DataSubscriptionResponseModelSchema,
   V1_deserializeDataContractResponse,
@@ -421,16 +422,30 @@ export class DataProductAPGState {
         this.dataProductViewerState.entitlementsDataProductDetails,
         'Entitlements data product details are required to fetch approved workforce users',
       );
-      const raw =
-        (yield lakehouseContractServerClient.getApprovedWorkforceUsersForAPG(
-          details.dataProduct.name,
-          details.deploymentId,
-          this.apg.id,
-          token,
-        )) as PlainObject<unknown>;
-      const users =
-        deserialize(V1_DataContractApprovedUsersResponseModelSchema, raw)
-          .approvedUsers ?? [];
+      const dataAccessState =
+        this.dataProductViewerState.dataProductDataAccessState;
+      const users = (yield dataAccessState
+        ? dataAccessState
+            .getApprovedWorkforceUsers(token)
+            .then((approvedUsersByAccessPointGroup) =>
+              (approvedUsersByAccessPointGroup[this.apg.id] ?? []).map((user) =>
+                deserialize(V1_UserModelSchema, user),
+              ),
+            )
+        : lakehouseContractServerClient
+            .getApprovedWorkforceUsersForAPG(
+              details.dataProduct.name,
+              details.deploymentId,
+              this.apg.id,
+              token,
+            )
+            .then(
+              (rawResponse) =>
+                deserialize(
+                  V1_DataContractApprovedUsersResponseModelSchema,
+                  rawResponse,
+                ).approvedUsers ?? [],
+            )) as V1_User[];
       const approvedUsers = new Map(users.map((u) => [u.name, u]));
 
       // Also surface users whose access came from a completed data request
@@ -453,8 +468,6 @@ export class DataProductAPGState {
           .map((request) => request.guid);
 
         if (completedRequestIds.length > 0) {
-          const dataAccessState =
-            this.dataProductViewerState.dataProductDataAccessState;
           const rawApprovedUsersByRequestId = (yield dataAccessState
             ? dataAccessState.getCompletedDataRequestApprovedUsers(token)
             : lakehouseContractServerClient.getApprovedUsersForCompletedDataRequests(
@@ -624,16 +637,23 @@ export class DataProductAPGState {
         return best;
       }, undefined);
 
-      const userContract = userLiteContract
-        ? V1_deserializeDataContractResponse(
-            await lakehouseContractServerClient.getDataContract(
+      const dataAccessState =
+        this.dataProductViewerState.dataProductDataAccessState;
+      const userContract = !userLiteContract
+        ? undefined
+        : dataAccessState
+          ? await dataAccessState.getUserDataContract(
               userLiteContract.contractResultLite.guid,
-              true,
               tokenProvider(),
-            ),
-            this.dataProductViewerState.graphManagerState.pluginManager.getPureProtocolProcessorPlugins(),
-          )[0]?.dataContract
-        : undefined;
+            )
+          : V1_deserializeDataContractResponse(
+              await lakehouseContractServerClient.getDataContract(
+                userLiteContract.contractResultLite.guid,
+                true,
+                tokenProvider(),
+              ),
+              this.dataProductViewerState.graphManagerState.pluginManager.getPureProtocolProcessorPlugins(),
+            )[0]?.dataContract;
 
       this.setAssociatedUserContract(
         userContract,
@@ -678,6 +698,11 @@ export class DataProductAPGState {
         systemAccountContracts,
         lakehouseContractServerClient,
         tokenProvider(),
+      );
+    } catch (error) {
+      assertErrorThrown(error);
+      this.applicationStore.notificationService.notifyError(
+        `Error fetching your access to access point group ${this.apg.id}: ${error.message}`,
       );
     } finally {
       this.handlingContractsState.complete();

@@ -191,7 +191,16 @@ export const setupLakehouseDataProductTest = async (
 
     createSpy(
       dataProductDataAccessState.lakehouseContractServerClient,
-      'getContractsForUser',
+      'getDataContractsByIds',
+    ).mockImplementation(async (ids: string[]) => ({
+      dataContracts: mockDataContracts
+        .filter((_contract) => ids.includes(_contract.guid))
+        .map((dataContract) => ({ dataContract })),
+    }));
+
+    createSpy(
+      dataProductDataAccessState.lakehouseContractServerClient,
+      'getContractsForUserOnDataProduct',
     ).mockResolvedValue(
       mockLiteContracts
         .filter((contract) => {

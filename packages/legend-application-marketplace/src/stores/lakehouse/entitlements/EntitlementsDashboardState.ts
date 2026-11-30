@@ -29,37 +29,38 @@ import { deserialize } from 'serializr';
 import {
   type PureProtocolProcessorPlugin,
   type V1_DataProduct,
-  type V1_EnrichedUserApprovalStatus,
+  V1_EnrichedUserApprovalStatus,
   type V1_LiteDataContractWithUserStatus,
   type V1_PendingTasksResponse,
   RawLambda,
   V1_DataProductAccessor,
-  V1_deserializeDataContractResponse,
   type V1_DataRequestWithWorkflow,
   type V1_EntitlementsDataProductDetails,
+  type V1_EntitlementsDataProductDetailsResponse,
   V1_entitlementsDataProductDetailsResponseToDataProductDetails,
   V1_IngestDefinitionAccessor,
   V1_LakehouseAccessPoint,
   V1_liteDataContractWithUserStatusModelSchema,
+  type V1_ContractUserStatusesResponse,
+  V1_contractUserStatusesResponseToLiteDataContractsWithUserStatus,
   V1_pendingTasksResponseModelSchema,
   type V1_PureGraphManager,
   V1_resolveAccessorsFromRawLambda,
   V1_ResourceType,
   V1_SdlcDeploymentDataProductOrigin,
+  type V1_TaskStatusChangeResponse,
   V1_TaskStatusChangeResponseModelSchema,
-  V1_transformDataContractToLiteDatacontract,
   V1_transformDataRequestWithWorkflowToLiteDataAccessRequest,
   V1_deserializeDataRequestsWithWorkflowResponse,
   type V1_DataRequestsWithWorkflowResponse,
   type V1_PendingDataRequestTaskEntry,
   type V1_PendingDataRequestTasksResponse,
   V1_deserializePendingDataRequestTasksResponse,
-  type V1_ContractUserEventRecord,
+  V1_ContractUserEventRecord,
   V1_DataRequestUserEventRecord,
   type V1_PendingTaskRecord,
   V1_ApprovalType,
   V1_UserApprovalStatus,
-  type V1_LiteDataContract,
   type V1_LiteAccessRequest,
   V1_PermitTaskAction,
   type V1_OrganizationalScope,
@@ -260,7 +261,6 @@ export class EntitlementsDashboardState {
       init: flow,
       changeTaskStatuses: flow,
       fetchPendingTasks: flow,
-      fetchPendingTaskContracts: flow,
       fetchContractsForUser: flow,
       fetchContractsCreatedByUser: flow,
       fetchContractDeploymentEnvironments: flow,
@@ -298,24 +298,7 @@ export class EntitlementsDashboardState {
         dataRequestsCreatedByUser,
         pendingDataRequestTasksResponse,
       ] = (yield Promise.all([
-        (async () => {
-          try {
-            const tasks = await flowResult(this.fetchPendingTasks(token));
-            const taskContractMap = await flowResult(
-              this.fetchPendingTaskContracts(token, tasks),
-            );
-            return { tasks, taskContractMap };
-          } catch (error) {
-            assertErrorThrown(error);
-            this.lakehouseEntitlementsStore.applicationStore.alertUnhandledError(
-              error,
-            );
-            return {
-              tasks: [] as V1_PendingTaskRecord[],
-              taskContractMap: new Map<string, V1_LiteAccessRequest>(),
-            };
-          }
-        })(),
+        flowResult(this.fetchPendingTasks(token)),
         flowResult(this.fetchContractsForUser(token)),
         flowResult(this.fetchContractsCreatedByUser(token)),
         flowResult(this.fetchDataRequestsCreatedByUser(token)),
@@ -391,9 +374,10 @@ export class EntitlementsDashboardState {
     }
   }
 
-  *fetchPendingTasks(
-    token: string | undefined,
-  ): GeneratorFn<V1_ContractUserEventRecord[]> {
+  *fetchPendingTasks(token: string | undefined): GeneratorFn<{
+    tasks: V1_PendingTaskRecord[];
+    taskContractMap: Map<string, V1_LiteAccessRequest>;
+  }> {
     try {
       const rawTasks =
         (yield this.lakehouseEntitlementsStore.marketplaceBaseStore.pendingTasksCache.fetch(
@@ -401,14 +385,27 @@ export class EntitlementsDashboardState {
             .currentUser,
           token,
         )) as PlainObject<V1_PendingTasksResponse>;
-      const tasks = deserialize(V1_pendingTasksResponseModelSchema, rawTasks);
-      return [...tasks.dataOwner, ...tasks.privilegeManager];
+      const response = deserialize(
+        V1_pendingTasksResponseModelSchema(
+          this.lakehouseEntitlementsStore.applicationStore.pluginManager.getPureProtocolProcessorPlugins(),
+        ),
+        rawTasks,
+      );
+      return {
+        tasks: [...response.dataOwner, ...response.privilegeManager],
+        taskContractMap: new Map<string, V1_LiteAccessRequest>(
+          response.contracts,
+        ),
+      };
     } catch (error) {
       assertErrorThrown(error);
       this.lakehouseEntitlementsStore.applicationStore.notificationService.notifyError(
         `Error fetching pending tasks: ${error.message}`,
       );
-      return [];
+      return {
+        tasks: [],
+        taskContractMap: new Map<string, V1_LiteAccessRequest>(),
+      };
     }
   }
 
@@ -432,7 +429,6 @@ export class EntitlementsDashboardState {
         plugins,
       );
 
-      // Collect unique data request IDs and fetch withWorkflow details for each
       const allEntries = [...response.dataOwner, ...response.privilegeManager];
       const uniqueDataRequestIds = Array.from(
         new Set(allEntries.map((e) => e.dataRequestId)),
@@ -441,28 +437,26 @@ export class EntitlementsDashboardState {
         string,
         V1_DataRequestWithWorkflow
       >();
-      const contractClient =
-        this.lakehouseEntitlementsStore.lakehouseContractServerClient;
-      yield Promise.all(
-        uniqueDataRequestIds.map(async (dataRequestId) => {
-          try {
-            const rawDetail =
-              await contractClient.getDataAccessRequestWithWorkflow(
-                dataRequestId,
-                token,
-              );
-            const details = V1_deserializeDataRequestsWithWorkflowResponse(
-              rawDetail,
-              plugins,
-            );
-            if (details[0]) {
-              dataRequestDetailsMap.set(dataRequestId, details[0]);
-            }
-          } catch (error) {
-            assertErrorThrown(error);
-          }
-        }),
-      );
+      if (uniqueDataRequestIds.length > 0) {
+        try {
+          const rawDetails =
+            (yield this.lakehouseEntitlementsStore.lakehouseContractServerClient.getDataAccessRequestsWithWorkflow(
+              uniqueDataRequestIds,
+              token,
+            )) as PlainObject<V1_DataRequestsWithWorkflowResponse>;
+          V1_deserializeDataRequestsWithWorkflowResponse(
+            rawDetails,
+            plugins,
+          ).forEach((detail) =>
+            dataRequestDetailsMap.set(detail.dataRequest.guid, detail),
+          );
+        } catch (error) {
+          assertErrorThrown(error);
+          this.lakehouseEntitlementsStore.applicationStore.notificationService.notifyError(
+            `Error fetching pending data request details: ${error.message}`,
+          );
+        }
+      }
       this.pendingDataRequestDetailsMap = dataRequestDetailsMap;
 
       const tasks: V1_DataRequestUserEventRecord[] = [];
@@ -530,49 +524,6 @@ export class EntitlementsDashboardState {
 
   private static parseDeploymentId(did: string): number {
     return Number.parseInt(did, 10) || 0;
-  }
-
-  *fetchPendingTaskContracts(
-    token: string | undefined,
-    pendingTasks: V1_PendingTaskRecord[],
-  ): GeneratorFn<Map<string, V1_LiteAccessRequest>> {
-    const pendingTaskContractIds = Array.from(
-      new Set(pendingTasks.map((t) => t.accessRequestId)),
-    );
-    const contractClient =
-      this.lakehouseEntitlementsStore.lakehouseContractServerClient;
-    const plugins =
-      this.lakehouseEntitlementsStore.applicationStore.pluginManager.getPureProtocolProcessorPlugins();
-    const pendingTaskContracts = (yield Promise.all(
-      pendingTaskContractIds.map(async (contractId) => {
-        try {
-          const rawContractResponse = await contractClient.getDataContract(
-            contractId,
-            false,
-            token,
-          );
-          const dataContract = V1_deserializeDataContractResponse(
-            rawContractResponse,
-            plugins,
-          )[0]?.dataContract;
-          if (!dataContract) {
-            return undefined;
-          }
-          return V1_transformDataContractToLiteDatacontract(dataContract);
-        } catch (error) {
-          assertErrorThrown(error);
-          return undefined;
-        }
-      }),
-    )) as (V1_LiteDataContract | undefined)[];
-    const resultMap = new Map<string, V1_LiteAccessRequest>();
-    pendingTaskContractIds.forEach((contractId, idx) => {
-      const contract = pendingTaskContracts[idx];
-      if (contract) {
-        resultMap.set(contractId, contract);
-      }
-    });
-    return resultMap;
   }
 
   *fetchContractsForUser(
@@ -677,30 +628,31 @@ export class EntitlementsDashboardState {
     }
 
     const didToEnvType = new Map<number, string>();
-    const contractClient =
-      this.lakehouseEntitlementsStore.lakehouseContractServerClient;
-    yield Promise.all(
-      Array.from(uniqueDIDToDataProduct.entries()).map(
-        async ([deploymentId, resourceId]) => {
-          try {
-            const raw = await contractClient.getDataProductByIdAndDID(
-              resourceId,
-              deploymentId,
-              token,
-            );
-            const env =
-              V1_entitlementsDataProductDetailsResponseToDataProductDetails(
-                raw,
-              )[0]?.lakehouseEnvironment?.type;
-            if (env) {
-              didToEnvType.set(deploymentId, env);
-            }
-          } catch (error) {
-            assertErrorThrown(error);
-          }
-        },
-      ),
-    );
+    if (uniqueDIDToDataProduct.size === 0) {
+      return didToEnvType;
+    }
+    try {
+      const raw =
+        (yield this.lakehouseEntitlementsStore.lakehouseContractServerClient.getDataProductsByIdsAndDIDs(
+          Array.from(uniqueDIDToDataProduct.entries()).map(
+            ([deploymentId, id]) => ({ id, deploymentId }),
+          ),
+          token,
+        )) as PlainObject<V1_EntitlementsDataProductDetailsResponse>;
+      V1_entitlementsDataProductDetailsResponseToDataProductDetails(
+        raw,
+      ).forEach((details) => {
+        const env = details.lakehouseEnvironment?.type;
+        if (env) {
+          didToEnvType.set(details.deploymentId, env);
+        }
+      });
+    } catch (error) {
+      assertErrorThrown(error);
+      this.lakehouseEntitlementsStore.applicationStore.notificationService.notifyWarning(
+        `Unable to fetch data product environments, so requests are not filtered by environment: ${error.message}`,
+      );
+    }
     return didToEnvType;
   }
 
@@ -979,59 +931,37 @@ export class EntitlementsDashboardState {
     contractId: string,
     token: string | undefined,
   ): GeneratorFn<void> {
-    const [newUserContracts, newCreatedByUserContracts] = (yield Promise.all([
-      (async () => {
-        const rawContracts =
-          await this.lakehouseEntitlementsStore.lakehouseContractServerClient.getContractsForUser(
-            this.lakehouseEntitlementsStore.applicationStore.identityService
-              .currentUser,
-            token,
-          );
-        return rawContracts.map((rawContract) =>
-          deserialize(
-            V1_liteDataContractWithUserStatusModelSchema(
-              this.lakehouseEntitlementsStore.applicationStore.pluginManager.getPureProtocolProcessorPlugins(),
-            ),
-            rawContract,
-          ),
-        );
-      })(),
-      (async () => {
-        const rawContracts =
-          await this.lakehouseEntitlementsStore.lakehouseContractServerClient.getContractsCreatedByUser(
-            this.lakehouseEntitlementsStore.applicationStore.identityService
-              .currentUser,
-            token,
-          );
-        return rawContracts.map((rawContract) =>
-          deserialize(
-            V1_liteDataContractWithUserStatusModelSchema(
-              this.lakehouseEntitlementsStore.applicationStore.pluginManager.getPureProtocolProcessorPlugins(),
-            ),
-            rawContract,
-          ),
-        );
-      })(),
-    ])) as [
-      V1_LiteDataContractWithUserStatus[],
-      V1_LiteDataContractWithUserStatus[],
-    ];
+    const currentUser =
+      this.lakehouseEntitlementsStore.applicationStore.identityService.currentUser.toLowerCase();
+    const userStatuses =
+      V1_contractUserStatusesResponseToLiteDataContractsWithUserStatus(
+        (yield this.lakehouseEntitlementsStore.lakehouseContractServerClient.getContractUserStatuses(
+          contractId,
+          token,
+        )) as PlainObject<V1_ContractUserStatusesResponse>,
+        this.lakehouseEntitlementsStore.applicationStore.pluginManager.getPureProtocolProcessorPlugins(),
+      );
+    const updatedUserContract = userStatuses.find(
+      (userStatus) =>
+        userStatus.user.toLowerCase() === currentUser &&
+        userStatus.status !== V1_EnrichedUserApprovalStatus.CLOSED &&
+        userStatus.status !== V1_EnrichedUserApprovalStatus.REVOKED,
+    );
 
     // Update the contract for the user
     this.allContractsForUser = this.allContractsForUser
       ?.map((contract) =>
         contract.contractResultLite.guid === contractId
-          ? newUserContracts.find(
-              (c) => c.contractResultLite.guid === contractId,
-            )
+          ? updatedUserContract
           : contract,
       )
       .filter(isNonNullable);
 
     // Update the contract + all related data for contract created by the user
     this.allContractsCreatedByUserMap.delete(contractId);
-    const updatedCreatedByUserContracts = newCreatedByUserContracts.filter(
-      (c) => c.contractResultLite.guid === contractId,
+    const updatedCreatedByUserContracts = userStatuses.filter(
+      (userStatus) =>
+        userStatus.contractResultLite.createdBy.toLowerCase() === currentUser,
     );
 
     updatedCreatedByUserContracts.forEach((contract) => {
@@ -1060,53 +990,84 @@ export class EntitlementsDashboardState {
     return workflowId;
   }
 
-  private async changeTaskStatus(
-    task: V1_PendingTaskRecord,
+  private async changeDataRequestTaskStatus(
+    task: V1_DataRequestUserEventRecord,
     token: string | undefined,
     taskAction: TaskApprovalAction,
     justification: string | undefined,
   ): Promise<void> {
     const isApprove = taskAction === TaskApprovalAction.APPROVE;
+    const workflowId = this.getDataRequestWorkflowId(task.dataRequestId);
+    const permitClient =
+      this.lakehouseEntitlementsStore.marketplaceBaseStore
+        .permitWorkflowServerClient;
+    if (!permitClient) {
+      throw new Error('Permit workflow client is not configured');
+    }
+    await permitClient.performTaskAction(
+      workflowId,
+      task.taskId,
+      isApprove ? V1_PermitTaskAction.APPROVE : V1_PermitTaskAction.REJECT,
+      justification,
+      token,
+    );
+    task.status = isApprove
+      ? V1_UserApprovalStatus.APPROVED
+      : V1_UserApprovalStatus.DENIED;
+  }
 
-    if (task instanceof V1_DataRequestUserEventRecord) {
-      const workflowId = this.getDataRequestWorkflowId(task.dataRequestId);
-      const permitClient =
-        this.lakehouseEntitlementsStore.marketplaceBaseStore
-          .permitWorkflowServerClient;
-      if (!permitClient) {
-        throw new Error('Permit workflow client is not configured');
+  private async changeContractTaskStatuses(
+    tasks: V1_ContractUserEventRecord[],
+    token: string | undefined,
+    taskAction: TaskApprovalAction,
+    justification: string | undefined,
+  ): Promise<PromiseSettledResult<void>[]> {
+    if (tasks.length === 0) {
+      return [];
+    }
+    const contractClient =
+      this.lakehouseEntitlementsStore.lakehouseContractServerClient;
+    const taskIds = tasks.map((task) => task.taskId);
+    const denyJustification =
+      taskAction === TaskApprovalAction.DENY
+        ? guaranteeNonNullable(
+            justification,
+            'A justification is required to deny tasks',
+          )
+        : undefined;
+    let responses: Record<string, PlainObject<V1_TaskStatusChangeResponse>>;
+    try {
+      responses = await (denyJustification === undefined
+        ? contractClient.approveTasks(taskIds, token, justification)
+        : contractClient.denyTasks(taskIds, token, denyJustification));
+    } catch (error) {
+      return tasks.map(() => ({ status: 'rejected', reason: error }));
+    }
+    return tasks.map((task) => {
+      const response = responses[task.taskId];
+      if (!response) {
+        return {
+          status: 'rejected',
+          reason: new Error(
+            `Unable to ${taskAction} task: ${task.taskId}: no result returned`,
+          ),
+        };
       }
-      await permitClient.performTaskAction(
-        workflowId,
-        task.taskId,
-        isApprove ? V1_PermitTaskAction.APPROVE : V1_PermitTaskAction.REJECT,
-        justification,
-        token,
-      );
-      task.status = isApprove
-        ? V1_UserApprovalStatus.APPROVED
-        : V1_UserApprovalStatus.DENIED;
-    } else {
-      const contractClient =
-        this.lakehouseEntitlementsStore.lakehouseContractServerClient;
-      const response = await (isApprove
-        ? contractClient.approveTask(task.taskId, token, justification)
-        : contractClient.denyTask(
-            task.taskId,
-            token,
-            guaranteeNonNullable(justification),
-          ));
       const change = deserialize(
         V1_TaskStatusChangeResponseModelSchema,
         response,
       );
       if (change.errorMessage) {
-        throw new Error(
-          `Unable to ${taskAction} task: ${task.taskId}: ${change.errorMessage}`,
-        );
+        return {
+          status: 'rejected',
+          reason: new Error(
+            `Unable to ${taskAction} task: ${task.taskId}: ${change.errorMessage}`,
+          ),
+        };
       }
       task.status = change.status;
-    }
+      return { status: 'fulfilled', value: undefined };
+    });
   }
 
   *changeTaskStatuses(
@@ -1128,17 +1089,58 @@ export class EntitlementsDashboardState {
         });
         const batch = tasks.slice(i, i + TASK_ACTION_BATCH_SIZE);
         const token = tokenProvider();
-        const outcomes = (yield Promise.allSettled(
-          batch.map((task) =>
-            this.changeTaskStatus(task, token, taskAction, justification),
+        const dataRequestTasks = batch.filter(
+          (task): task is V1_DataRequestUserEventRecord =>
+            task instanceof V1_DataRequestUserEventRecord,
+        );
+        const contractTasks = batch.filter(
+          (task): task is V1_ContractUserEventRecord =>
+            task instanceof V1_ContractUserEventRecord,
+        );
+        batch
+          .filter(
+            (task) =>
+              !(task instanceof V1_ContractUserEventRecord) &&
+              !(task instanceof V1_DataRequestUserEventRecord),
+          )
+          .forEach((task) =>
+            result.errorMessages.push([
+              task,
+              `Unable to ${taskAction} task: ${task.taskId}: unsupported task type`,
+            ]),
+          );
+        const [contractOutcomes, dataRequestOutcomes] = (yield Promise.all([
+          this.changeContractTaskStatuses(
+            contractTasks,
+            token,
+            taskAction,
+            justification,
           ),
-        )) as PromiseSettledResult<void>[];
-        outcomes.forEach((outcome, index) => {
+          Promise.allSettled(
+            dataRequestTasks.map((task) =>
+              this.changeDataRequestTaskStatus(
+                task,
+                token,
+                taskAction,
+                justification,
+              ),
+            ),
+          ),
+        ])) as [PromiseSettledResult<void>[], PromiseSettledResult<void>[]];
+        [
+          ...contractTasks.map(
+            (task, index) => [task, contractOutcomes[index]] as const,
+          ),
+          ...dataRequestTasks.map(
+            (task, index) => [task, dataRequestOutcomes[index]] as const,
+          ),
+        ].forEach(([task, taskOutcome]) => {
+          const outcome = guaranteeNonNullable(taskOutcome);
           if (outcome.status === 'fulfilled') {
             result.successCount += 1;
           } else {
             result.errorMessages.push([
-              guaranteeNonNullable(batch[index]),
+              task,
               outcome.reason instanceof Error
                 ? outcome.reason.message
                 : String(outcome.reason),
