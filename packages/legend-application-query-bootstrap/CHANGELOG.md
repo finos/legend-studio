@@ -1,5 +1,7 @@
 # @finos/legend-application-query-bootstrap
 
+## 13.289.0
+
 ## 13.288.0
 
 ## 13.287.0

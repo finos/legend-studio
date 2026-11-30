@@ -1,5 +1,11 @@
 # @finos/legend-application-studio
 
+## 28.22.14
+
+### Patch Changes
+
+- [#5989](https://github.com/finos/legend-studio/pull/5989) [`e643e9f`](https://github.com/finos/legend-studio/commit/e643e9f9d42455dc65530474eb5e36e18ff50fd7) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Local mode in the project viewer and the showcase viewer: their engine client is given the local engine router, as the workspace editor's is, so the calls the deployment lists in `engine.local` go to the local engine there too.
+
 ## 28.22.13
 
 ### Patch Changes

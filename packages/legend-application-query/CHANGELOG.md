@@ -1,5 +1,7 @@
 # @finos/legend-application-query
 
+## 13.8.80
+
 ## 13.8.79
 
 ## 13.8.78

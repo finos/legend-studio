@@ -1,5 +1,11 @@
 # @finos/legend-server-lakehouse
 
+## 0.4.13
+
+### Patch Changes
+
+- [#5988](https://github.com/finos/legend-studio/pull/5988) [`5d1a7d4`](https://github.com/finos/legend-studio/commit/5d1a7d4abb4426955673fab5ebdfe7c662471ebc) ([@yash0024](https://github.com/yash0024)) - Add client methods for the new bulk and data-product-scoped lakehouse entitlements endpoints: bulk task approval and denial, data requests with workflows by ids, data products by id and deployment id, a contract's user statuses, the user's contracts on a data product, data contracts by ids, and approved workforce users of a data product.
+
 ## 0.4.12
 
 ## 0.4.11
