@@ -1,4 +1,4 @@
-FROM finos/legend-shared-server:0.23.5
+FROM finos/legend-shared-server:1.0.7
 COPY dist/studio /app/bin/webapp-content/web/studio/
 
 RUN mkdir -p /config

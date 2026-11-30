@@ -49,7 +49,7 @@ Update Node version used for pipeline workflow (use an [LTS release](https://git
 Currently, we have fairly basic `Dockerfile` configurations, we just need to update the version of the base static web server
 
 ```dockerfile
-FROM finos/legend-shared-server:0.10.0
+FROM finos/legend-shared-server:1.0.7
 ...
 ```
 

@@ -15,9 +15,11 @@
     ],
     "mongoUri": "${MONGODB_URI}",
     "mongoDb": "${MONGODB_NAME}",
+    "sessionTokenName": "${SESSION_TOKEN_NAME:-LegendSSO}",
+    "sessionTokenSameSite": "${SESSION_TOKEN_SAME_SITE:-Lax}",
     "mongoSession": {
       "enabled": ${MONGO_SESSION_ENABLED},
-      "collection": "userSessions"
+      "collection": "${MONGO_SESSION_COLLECTION:-userSessions}"
     }
   },
   "html5Router": true,
@@ -29,6 +31,7 @@
     "/version.json",
     "/config.json",
     "/favicon.ico",
+    "/popup-callback.html",
     "/static"
   ],
   "localAssetPaths": {
@@ -36,6 +39,7 @@
   },
   "uiPath": "/studio",
   "sessionCookie": "LEGEND_STUDIO_JSESSIONID",
+  "sessionCookieSameSite": "${SESSION_COOKIE_SAME_SITE:-Lax}",
   "server": {
     "type": "simple",
     "applicationContextPath": "/",
