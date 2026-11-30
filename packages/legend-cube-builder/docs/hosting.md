@@ -244,6 +244,10 @@ return reading.kind === 'flow' ? (
   island stay unchecked. An island's `steps` lists them; `closedMessage` says why SQL the host gave the tree of is
   one box all the same (a query inside an expression, a recursive `with`, a `window` clause). Without a tree, the
   island is the box above. A click on a clause, or the container's button, calls `onShowSql`.
+- **Materialized views:** a data set whose source is a function declares no columns, and Cube doesn't type a view
+  yet. It is drawn by its name too, the steps after it unchecked, but listed apart (`materializedViews`): its
+  columns didn't fail to load. `describeCubeDefinitionMaterializedViews` gives the host's note, and the view's
+  tooltip says so.
 - **Steps:** `steps`, each after the ones it reads, with its inputs and the relation it was read from (`ir`, which
   reads the lambda's `lets` by name): the Pure up to it.
 - **The canvas:** it fills its container and pans. Its controls, bottom right, zoom, as pinching does; the wheel

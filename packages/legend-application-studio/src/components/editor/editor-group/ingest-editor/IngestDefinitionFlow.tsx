@@ -466,6 +466,9 @@ const MaterializedViewFlow = observer(
     // SQL drawn as one box, its columns not known: the steps after it
     // aren't checked
     const uncheckedSql = entry.describeCubeDefinitionUncheckedSql(reading);
+    // a view of a view: Cube doesn't type a view yet
+    const materializedViewsNote =
+      entry.describeCubeDefinitionMaterializedViews(reading);
     return (
       <>
         {uncheckedSql !== undefined && (
@@ -478,6 +481,11 @@ const MaterializedViewFlow = observer(
             {`The columns of ${listNames(unknownDataSets)} aren't known, so the steps after ${
               unknownDataSets.length === 1 ? 'it' : 'them'
             } aren't checked.`}
+          </div>
+        )}
+        {materializedViewsNote && (
+          <div className="ingest-definition-flow__view__note" role="note">
+            {materializedViewsNote}
           </div>
         )}
         <MaterializedViewFlowErrorBoundary
