@@ -15,7 +15,10 @@
  */
 
 import type * as CubeDefinitionFlowEntry from '@finos/legend-cube-builder/definition-flow';
-import type { CubeDefinitionReading } from '@finos/legend-cube-builder/definition-flow';
+import type {
+  CubeDefinitionFunctions,
+  CubeDefinitionReading,
+} from '@finos/legend-cube-builder/definition-flow';
 import {
   extractAnnotatedElementDocumentation,
   getIngestDatasetWriteMode,
@@ -48,12 +51,15 @@ import { action, computed, flow, makeObservable, observable } from 'mobx';
 import { LEGEND_STUDIO_APP_EVENT } from '../../../../../__lib__/LegendStudioEvent.js';
 import type { IngestDefinitionEditorState } from './IngestDefinitionEditorState.js';
 import { getIngestWriteModeLabel } from './IngestDefinitionSpecificationHelper.js';
+import { createGraphFunctionLoader } from '../../../utils/CubeDefinitionFunctionUtils.js';
 
 // An ingest definition's Overview, read-only: the definition's own settings,
 // then its materialized views and its other data sets. Each view shows as
 // Legend Cube draws it, its function read into steps in the browser, with no
-// engine call, its data sets typed by the ingest definitions of the graph;
-// each data set shows its columns. Cube's code loads the first time a view
+// engine call, its data sets typed by the ingest definitions of the graph,
+// the calls of user-defined functions opened into containers of their
+// bodies' steps, the functions read from the graph; each data set shows its
+// columns. Cube's code loads the first time a view
 // shows, so neither Studio's own load nor an ingest definition without views
 // pays for it. Everything shown is read from the definition's specification
 // (`IngestDefinitionEditorState.specification`), built from its content by
@@ -95,6 +101,20 @@ export enum INGEST_DEFINITION_FLOW_FAILURE {
   READ = 'read',
   /** The canvas failed while drawing the flow */
   DRAW = 'draw',
+}
+
+/** The functions the views' functions call, as Cube loaded them from the graph */
+interface IngestMaterializedViewFunctions {
+  /** The specification whose views call them */
+  readonly specification: IngestDefinitionSpecification;
+  /** By the view's name; none for a view whose functions failed to load */
+  readonly byView: ReadonlyMap<string, CubeDefinitionFunctions | undefined>;
+  /**
+   * The engine's tree of the SQL the views hold, `#SQL{…}#`, by the SQL,
+   * which Cube draws as steps; none for SQL the engine failed to parse,
+   * drawn as one box
+   */
+  readonly sqlTrees: ReadonlyMap<string, PlainObject>;
 }
 
 /**
@@ -250,6 +270,8 @@ export class IngestDefinitionFlowState {
   /** Why Cube's definition flow didn't load, if it didn't */
   entryError: Error | undefined;
   readonly loadEntryState = ActionState.create();
+  /** The functions the views' functions call, once loaded (`loadViewFunctions`) */
+  viewFunctions: IngestMaterializedViewFunctions | undefined;
 
   constructor(editorState: IngestDefinitionEditorState) {
     makeObservable(this, {
@@ -261,6 +283,7 @@ export class IngestDefinitionFlowState {
       viewTab: observable,
       entry: observable.ref,
       entryError: observable.ref,
+      viewFunctions: observable.ref,
       specification: computed,
       materializedViews: computed,
       selectedView: computed,
@@ -278,6 +301,7 @@ export class IngestDefinitionFlowState {
       setViewTab: action,
       resetEntry: action,
       loadEntry: flow,
+      loadViewFunctions: flow,
     });
     this.editorState = editorState;
   }
@@ -391,15 +415,21 @@ export class IngestDefinitionFlowState {
 
   /**
    * Each view's function, by the view's name, read by Cube into the steps
-   * of its flow; `undefined` until Cube's code loads. Its data sets are
-   * typed by the ingest definitions of the graph, as the workspace holds
-   * them; one Cube can't type is drawn by its name.
+   * of its flow; `undefined` until Cube's code and the functions the views
+   * call load. Its data sets are typed by the ingest definitions of the
+   * graph, as the workspace holds them; one Cube can't type is drawn by its
+   * name. Each call of a user-defined function opens into a container of
+   * its body's steps; one Cube can't open is drawn as one box.
    */
   get readings():
     | ReadonlyMap<string, IngestMaterializedViewReading>
     | undefined {
-    const entry = this.entry;
-    if (!entry) {
+    const { entry, viewFunctions } = this;
+    if (
+      !entry ||
+      !viewFunctions ||
+      viewFunctions.specification !== this.specification
+    ) {
       return undefined;
     }
     const { graphManager, graph } =
@@ -418,7 +448,11 @@ export class IngestDefinitionFlowState {
                 graphManager.serializeRawValueSpecification(
                   getMaterializedViewFunction(view),
                 ),
-                { getIngestDefinition },
+                {
+                  getIngestDefinition,
+                  functions: viewFunctions.byView.get(view.name),
+                  getSqlTree: (sql) => viewFunctions.sqlTrees.get(sql),
+                },
               ),
             ];
           } catch (error) {
@@ -487,6 +521,88 @@ export class IngestDefinitionFlowState {
       this.entryError = error;
       this.logFlowFailure(INGEST_DEFINITION_FLOW_FAILURE.LOAD, error);
       this.loadEntryState.fail();
+    }
+  }
+
+  /**
+   * Loads, from the graph, the user-defined functions each view's function
+   * calls, the dependencies' included, as deep as Cube opens calls: again
+   * each time the Overview shows, as a function may have
+   * changed in the meantime. The graph is read once it is fully built, never
+   * text mode's light graph, whose functions have no body.
+   */
+  *loadViewFunctions(): GeneratorFn<void> {
+    const { entry, specification } = this;
+    if (!entry || !specification) {
+      return;
+    }
+    const { editorStore } = this.editorState;
+    const { graphManager } = editorStore.graphManagerState;
+    const load = createGraphFunctionLoader(editorStore);
+    const loaded = (yield Promise.all(
+      this.materializedViews.map(
+        async (
+          view,
+        ): Promise<[string, CubeDefinitionFunctions | undefined]> => {
+          try {
+            return [
+              view.name,
+              await entry.loadCubeDefinitionFunctions(
+                graphManager.serializeRawValueSpecification(
+                  getMaterializedViewFunction(view),
+                ),
+                load,
+              ),
+            ];
+          } catch (error) {
+            assertErrorThrown(error);
+            // its calls are drawn as Cube reads them without functions
+            editorStore.applicationStore.logService.warn(
+              LogEvent.create(LEGEND_STUDIO_APP_EVENT.GENERIC_FAILURE),
+              `Unable to load the functions of materialized view '${view.name}' of ingest definition '${this.editorState.ingest.path}': ${error.message}`,
+            );
+            return [view.name, undefined];
+          }
+        },
+      ),
+    )) as [string, CubeDefinitionFunctions | undefined][];
+    // the engine's tree of each SQL the views hold, those of the functions
+    // they call included
+    const sqls = [
+      ...new Set(
+        this.materializedViews.flatMap((view, index) =>
+          entry.findCubeDefinitionSql(
+            graphManager.serializeRawValueSpecification(
+              getMaterializedViewFunction(view),
+            ),
+            { functions: loaded[index]?.[1] },
+          ),
+        ),
+      ),
+    ];
+    const sqlTrees = new Map<string, PlainObject>();
+    (
+      (yield Promise.allSettled(
+        sqls.map((sql) => graphManager.parseSQL(sql)),
+      )) as PromiseSettledResult<PlainObject>[]
+    ).forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        sqlTrees.set(sqls[index] as string, result.value);
+      } else {
+        // its SQL is drawn as one box
+        editorStore.applicationStore.logService.warn(
+          LogEvent.create(LEGEND_STUDIO_APP_EVENT.GENERIC_FAILURE),
+          `Unable to parse the SQL of a materialized view of ingest definition '${this.editorState.ingest.path}': ${
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason)
+          }`,
+        );
+      }
+    });
+    // a newer specification loads its own
+    if (specification === this.specification) {
+      this.viewFunctions = { specification, byView: new Map(loaded), sqlTrees };
     }
   }
 

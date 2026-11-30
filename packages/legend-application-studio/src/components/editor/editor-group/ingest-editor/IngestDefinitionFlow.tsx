@@ -463,13 +463,29 @@ const MaterializedViewFlow = observer(
     const unknownDataSets = [
       ...new Set(reading.unknownDataSets.map((each) => each.dataSet)),
     ];
+    // SQL drawn as one box, its columns not known: the steps after it
+    // aren't checked
+    const uncheckedSql = entry.describeCubeDefinitionUncheckedSql(reading);
+    // a view of a view: Cube doesn't type a view yet
+    const materializedViewsNote =
+      entry.describeCubeDefinitionMaterializedViews(reading);
     return (
       <>
+        {uncheckedSql !== undefined && (
+          <div className="ingest-definition-flow__view__note" role="note">
+            {uncheckedSql}
+          </div>
+        )}
         {unknownDataSets.length > 0 && (
           <div className="ingest-definition-flow__view__note" role="note">
             {`The columns of ${listNames(unknownDataSets)} aren't known, so the steps after ${
               unknownDataSets.length === 1 ? 'it' : 'them'
             } aren't checked.`}
+          </div>
+        )}
+        {materializedViewsNote && (
+          <div className="ingest-definition-flow__view__note" role="note">
+            {materializedViewsNote}
           </div>
         )}
         <MaterializedViewFlowErrorBoundary
@@ -875,7 +891,8 @@ export const IngestDefinitionFlow = observer(
   (props: { editorState: IngestDefinitionEditorState }) => {
     const { editorState } = props;
     const flowState = editorState.definitionFlowState;
-    const { selectedView, shownDataSet, specification, dataSets } = flowState;
+    const { selectedView, shownDataSet, specification, dataSets, entry } =
+      flowState;
     const { applicationStore } = editorState.editorStore;
     const hasViews = flowState.materializedViews.length > 0;
     useEffect(() => {
@@ -885,6 +902,15 @@ export const IngestDefinitionFlow = observer(
         );
       }
     }, [flowState, applicationStore, hasViews]);
+    // the functions the views call, once Cube's code is in: again each time
+    // the Overview shows, or its views change
+    useEffect(() => {
+      if (hasViews && entry && specification) {
+        flowResult(flowState.loadViewFunctions()).catch(
+          applicationStore.alertUnhandledError,
+        );
+      }
+    }, [flowState, applicationStore, hasViews, entry, specification]);
     return (
       <div className="ingest-definition-overview">
         {specification && (

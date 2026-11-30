@@ -27,6 +27,7 @@ import { LineageModel, type IngestDefinition } from '@finos/legend-graph';
 import {
   DocumentationEntry,
   guaranteeNonNullable,
+  type LogService,
   type PlainObject,
 } from '@finos/legend-shared';
 import { integrationTest } from '@finos/legend-shared/test';
@@ -43,6 +44,11 @@ import type { EditorStore } from '../../../../../stores/editor/EditorStore.js';
 import { IngestDefinitionEditorState } from '../../../../../stores/editor/editor-state/element-editor-state/ingest/IngestDefinitionEditorState.js';
 import { IngestDefinitionFlowState } from '../../../../../stores/editor/editor-state/element-editor-state/ingest/IngestDefinitionFlowState.js';
 import TEST_DATA from './TEST_DATA__IngestDefinitionFlow.json' with { type: 'json' };
+import {
+  TEST__CUBE_DEFINITION_FUNCTION_DEPENDENCY,
+  TEST__setUpEditorWithCubeDefinitionFunctions,
+  TEST_DATA__CubeDefinitionFunctions,
+} from '../../../__test-utils__/CubeDefinitionFunctionTestUtils.js';
 
 // the Pure of the whole definition, or of one view, shows what it is given
 jest.mock('@finos/legend-lego/code-editor', () => ({
@@ -1323,6 +1329,441 @@ describe("The Definition tab of a definition with a view of a data set's batch m
       expect(views).toContain('POSITIONS_BY_LEGAL_ENTITY,');
       expect(views).toContain('EOD_POSITIONS_BATCHES (batch metadata)');
       expect(views).toContain('POSITIONS_WITH_BATCH (rows and batch metadata)');
+    },
+  );
+});
+
+/** A view of the view POSITIONS_BY_LEGAL_ENTITY: its rows of one legal entity */
+const ONE_ENTITY_VIEW: PlainObject = {
+  name: 'ONE_ENTITY_POSITIONS',
+  primaryKey: [],
+  privacyClassification: { sensitivity: 'DP10' },
+  source: {
+    _type: 'FunctionSource',
+    function: {
+      _type: 'lambda',
+      parameters: [],
+      body: [
+        {
+          _type: 'func',
+          function: 'filter',
+          parameters: [
+            {
+              _type: 'classInstance',
+              type: 'I',
+              value: {
+                path: [INGEST_PATH, 'POSITIONS_BY_LEGAL_ENTITY'],
+                metadata: false,
+              },
+            },
+            {
+              _type: 'lambda',
+              parameters: [{ _type: 'var', name: 'p' }],
+              body: [
+                {
+                  _type: 'func',
+                  function: 'equal',
+                  parameters: [
+                    {
+                      _type: 'property',
+                      property: 'LEGAL_ENTITY_ID',
+                      parameters: [{ _type: 'var', name: 'p' }],
+                    },
+                    { _type: 'string', value: 'LE-1' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+describe('The Definition tab of a definition with a view of another view', () => {
+  test(
+    integrationTest(
+      "Draws the view it reads by name, saying Cube doesn't read a view's columns yet, not that they aren't known",
+    ),
+    async () => {
+      const editorStore = TEST__provideMockedEditorStore();
+      const [ingest, ...others] = TEST_DATA.entities as PlainObject<Entity>[];
+      const content = ingest?.content as PlainObject;
+      const withViewOfView = {
+        ...ingest,
+        content: {
+          ...content,
+          datasets: [...(content.datasets as PlainObject[]), ONE_ENTITY_VIEW],
+        },
+      } as PlainObject<Entity>;
+      const renderResult = await TEST__setUpEditorWithDefaultSDLCData(
+        editorStore,
+        { entities: [withViewOfView, ...others] },
+      );
+      jest
+        .spyOn(editorStore.graphManagerState.graphManager, 'entitiesToPureCode')
+        .mockResolvedValue(DEFINITION_PURE);
+      await act(async () => {
+        await TEST__openElementFromExplorerTree(INGEST_PATH, renderResult);
+      });
+      const editorGroup = await waitFor(() =>
+        renderResult.getByTestId(LEGEND_STUDIO_TEST_ID.EDITOR_GROUP),
+      );
+      await findFlowNodes(
+        getViewPanel(editorGroup, 'POSITIONS_BY_LEGAL_ENTITY'),
+        5,
+      );
+
+      await pick(editorGroup, 'ONE_ENTITY_POSITIONS');
+      const panel = getViewPanel(editorGroup, 'ONE_ENTITY_POSITIONS');
+      const [view, filter] = await findFlowNodes(panel, 2);
+      expect(view?.textContent).toContain('POSITIONS_BY_LEGAL_ENTITY');
+      expect(filter?.textContent).toContain('Filter');
+      within(panel).getByText(
+        "POSITIONS_BY_LEGAL_ENTITY is a materialized view, whose columns Cube doesn't read yet, so the steps after it aren't checked.",
+      );
+      expect(within(panel).queryByText(/aren't known/u)).toBeNull();
+    },
+  );
+});
+
+const SIGNED_OFF_SQL = `select STATUS, count(*) as POSITIONS from i('${INGEST_PATH}.EOD_POSITIONS') group by STATUS`;
+/** The engine's tree of that SQL, as its SQL parser writes it */
+const SIGNED_OFF_SQL_TREE: PlainObject = {
+  _type: 'query',
+  queryBody: {
+    _type: 'querySpecification',
+    from: [
+      {
+        _type: 'tableFunction',
+        functionCall: {
+          _type: 'functionCall',
+          arguments: [
+            { _type: 'stringLiteral', value: `${INGEST_PATH}.EOD_POSITIONS` },
+          ],
+          distinct: false,
+          name: { parts: ['i'] },
+          orderBy: [],
+        },
+      },
+    ],
+    groupBy: [{ _type: 'qualifiedNameReference', name: { parts: ['STATUS'] } }],
+    orderBy: [],
+    select: {
+      _type: 'select',
+      distinct: false,
+      selectItems: [
+        {
+          _type: 'singleColumn',
+          expression: {
+            _type: 'qualifiedNameReference',
+            name: { parts: ['STATUS'] },
+          },
+        },
+        {
+          _type: 'singleColumn',
+          alias: 'POSITIONS',
+          expression: {
+            _type: 'functionCall',
+            arguments: [],
+            distinct: false,
+            name: { parts: ['count'] },
+            orderBy: [],
+          },
+        },
+      ],
+    },
+    windows: [],
+  },
+};
+
+/** A view written in SQL, `#SQL{…}#->filter(…)`, as the engine's grammar writes it; the SQL made up */
+const SIGNED_OFF_BY_SQL_VIEW: PlainObject = {
+  name: 'SIGNED_OFF_BY_SQL',
+  primaryKey: [],
+  privacyClassification: { sensitivity: 'DP10' },
+  source: {
+    _type: 'FunctionSource',
+    function: {
+      _type: 'lambda',
+      parameters: [],
+      body: [
+        {
+          _type: 'func',
+          function: 'filter',
+          parameters: [
+            {
+              _type: 'classInstance',
+              type: 'SQL',
+              value: {
+                sql: SIGNED_OFF_SQL,
+              },
+            },
+            {
+              _type: 'lambda',
+              parameters: [{ _type: 'var', name: 'p' }],
+              body: [
+                {
+                  _type: 'func',
+                  function: 'equal',
+                  parameters: [
+                    {
+                      _type: 'property',
+                      property: 'STATUS',
+                      parameters: [{ _type: 'var', name: 'p' }],
+                    },
+                    { _type: 'string', value: 'SIGNED_OFF' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/** Opens the Overview of the definition with that view added, on the view, the engine's SQL parser as given */
+const openSqlView = async (
+  parseSQL: (sql: string) => Promise<PlainObject>,
+): Promise<{ editorGroup: HTMLElement; panel: HTMLElement }> => {
+  const editorStore = TEST__provideMockedEditorStore();
+  const [ingest, ...others] = TEST_DATA.entities as PlainObject<Entity>[];
+  const content = ingest?.content as PlainObject;
+  const withSql = {
+    ...ingest,
+    content: {
+      ...content,
+      datasets: [
+        ...(content.datasets as PlainObject[]),
+        SIGNED_OFF_BY_SQL_VIEW,
+      ],
+    },
+  } as PlainObject<Entity>;
+  const renderResult = await TEST__setUpEditorWithDefaultSDLCData(editorStore, {
+    entities: [withSql, ...others],
+  });
+  const { graphManager } = editorStore.graphManagerState;
+  jest
+    .spyOn(graphManager, 'entitiesToPureCode')
+    .mockResolvedValue(DEFINITION_PURE);
+  jest.spyOn(graphManager, 'parseSQL').mockImplementation(parseSQL);
+  await act(async () => {
+    await TEST__openElementFromExplorerTree(INGEST_PATH, renderResult);
+  });
+  const editorGroup = await waitFor(() =>
+    renderResult.getByTestId(LEGEND_STUDIO_TEST_ID.EDITOR_GROUP),
+  );
+  await findFlowNodes(
+    getViewPanel(editorGroup, 'POSITIONS_BY_LEGAL_ENTITY'),
+    5,
+  );
+  await pick(editorGroup, 'SIGNED_OFF_BY_SQL');
+  return {
+    editorGroup,
+    panel: getViewPanel(editorGroup, 'SIGNED_OFF_BY_SQL'),
+  };
+};
+
+describe('The Definition tab of a definition with a view written in SQL', () => {
+  test(
+    integrationTest(
+      "Draws the view's SQL as one step when the engine can't parse it, then its filter, and says the filter isn't checked",
+    ),
+    async () => {
+      const parseSQL = jest
+        .fn<(sql: string) => Promise<PlainObject>>()
+        .mockRejectedValue(new Error('no SQL route'));
+      const { editorGroup, panel } = await openSqlView(parseSQL);
+      expect(parseSQL.mock.calls).toEqual([[SIGNED_OFF_SQL]]);
+      const [sql, filter] = await findFlowNodes(panel, 2);
+      expect(sql?.textContent).toContain('SQL');
+      expect(sql?.textContent).toContain('select STATUS, count(*)');
+      expect(sql?.textContent).toContain('names EOD_POSITIONS');
+      expect(filter?.textContent).toContain('Filter');
+      expect(
+        within(panel).getByText(
+          "Cube doesn't check the SQL, so its columns aren't known and the steps after it aren't checked.",
+        ),
+      ).toBeDefined();
+      await waitFor(() =>
+        expect(getViewRows(editorGroup)).toContain(
+          'SIGNED_OFF_BY_SQL | 2 steps',
+        ),
+      );
+      // the data set its SQL names, as legend-graph finds it
+      expect((await getMetadata(panel))['Data sets']).toBe('EOD_POSITIONS');
+    },
+  );
+
+  test(
+    integrationTest(
+      "Draws the view's SQL as the steps of its SQL, from the engine's tree of it",
+    ),
+    async () => {
+      const parseSQL = jest
+        .fn<(sql: string) => Promise<PlainObject>>()
+        .mockResolvedValue(SIGNED_OFF_SQL_TREE);
+      const { editorGroup, panel } = await openSqlView(parseSQL);
+      // its data set, its Group by and its Select, then the view's filter
+      const steps = await findFlowNodes(panel, 4);
+      expect(steps.map((step) => step.textContent)).toEqual([
+        expect.stringContaining('EOD_POSITIONS'),
+        'Group bySTATUS',
+        'SelectSTATUS, POSITIONS',
+        expect.stringContaining('Filter'),
+      ]);
+      // the data set is typed by the workspace's definition, as in Pure
+      expect(
+        within(panel).queryByText(/^Couldn't load the columns/),
+      ).toBeNull();
+      expect(
+        within(panel).getByText(
+          "Cube doesn't check the SQL, so its columns aren't known and the steps after it aren't checked.",
+        ),
+      ).toBeDefined();
+      await waitFor(() =>
+        expect(getViewRows(editorGroup)).toContain(
+          'SIGNED_OFF_BY_SQL | 4 steps',
+        ),
+      );
+    },
+  );
+});
+
+describe('The Definition tab of a definition whose views call user-defined functions', () => {
+  const ORDERS_INGEST_PATH =
+    TEST_DATA__CubeDefinitionFunctions.ingestDefinition;
+
+  /** The definition, its views calling a function of the project and one of a dependency */
+  const setUpWithFunctions = async (
+    beforeOpen?: (editorStore: EditorStore) => void,
+  ): Promise<{ editorStore: EditorStore; editorGroup: HTMLElement }> => {
+    const editorStore = TEST__provideMockedEditorStore();
+    const renderResult =
+      await TEST__setUpEditorWithCubeDefinitionFunctions(editorStore);
+    jest
+      .spyOn(editorStore.graphManagerState.graphManager, 'entitiesToPureCode')
+      .mockResolvedValue(`###Ingest IngestDefinition ${ORDERS_INGEST_PATH} {}`);
+    await act(async () => {
+      beforeOpen?.(editorStore);
+      await TEST__openElementFromExplorerTree(ORDERS_INGEST_PATH, renderResult);
+    });
+    const editorGroup = await waitFor(() =>
+      renderResult.getByTestId(LEGEND_STUDIO_TEST_ID.EDITOR_GROUP),
+    );
+    return { editorStore, editorGroup };
+  };
+
+  /** The frame of the opened call drawn in the view's flow */
+  const getCallFrame = (panel: HTMLElement): HTMLElement =>
+    within(panel).getByTestId(LEGEND_CUBE_TEST_ID.CANVAS_CONTAINER);
+
+  test(
+    integrationTest(
+      "Opens a call of the project's own function into a container of its body's steps, the function read from the graph, and one of a dependency's, saying its project",
+    ),
+    async () => {
+      const { editorGroup } = await setUpWithFunctions();
+
+      // activeOrders(): its body's data set and filter in the container,
+      // the view's group after it
+      const panel = getViewPanel(editorGroup, 'ACTIVE_BY_REGION');
+      await findFlowNodes(panel, 3);
+      const frame = getCallFrame(panel);
+      expect(frame.textContent).toContain('activeOrders()');
+      // the project's own: no project said
+      expect(
+        within(frame).queryByTitle(
+          `From ${TEST__CUBE_DEFINITION_FUNCTION_DEPENDENCY}`,
+        ),
+      ).toBeNull();
+      // its body's data set typed by the definition: every step checked
+      expect(within(panel).queryByText(/aren't known/u)).toBeNull();
+      await waitFor(() =>
+        expect(getViewRows(editorGroup)).toEqual([
+          'ACTIVE_BY_REGION | 3 steps',
+          'OPEN_ORDERS | 3 steps',
+          'ORDERS | 6 columns',
+        ]),
+      );
+
+      // onlyOpen(…), the dependency's, takes the data set read before it
+      await pick(editorGroup, 'OPEN_ORDERS');
+      const openPanel = getViewPanel(editorGroup, 'OPEN_ORDERS');
+      await findFlowNodes(openPanel, 3);
+      const openFrame = getCallFrame(openPanel);
+      expect(openFrame.textContent).toContain('onlyOpen()');
+      expect(
+        within(openFrame).getByTitle(
+          `From ${TEST__CUBE_DEFINITION_FUNCTION_DEPENDENCY}`,
+        ).textContent,
+      ).toBe(TEST_DATA__CubeDefinitionFunctions.dependency.artifactId);
+      expect(within(openPanel).queryByText(/aren't known/u)).toBeNull();
+    },
+  );
+
+  test(
+    integrationTest(
+      'A view whose functions fail to load says it has no flow yet, as before Studio read them, and logs why',
+    ),
+    async () => {
+      let warn: jest.SpiedFunction<LogService['warn']> | undefined;
+      const { editorGroup } = await setUpWithFunctions((store) => {
+        warn = jest.spyOn(store.applicationStore.logService, 'warn');
+        jest
+          .spyOn(store.graphManagerState.graphManager, 'elementToEntity')
+          .mockImplementation(() => {
+            throw new Error('No protocol for this function');
+          });
+      });
+      const panel = getViewPanel(editorGroup, 'ACTIVE_BY_REGION');
+      await within(panel).findByText(/^No flow for this view yet:/u);
+      expect(
+        within(panel).queryByTestId(LEGEND_CUBE_TEST_ID.DEFINITION_FLOW),
+      ).toBeNull();
+      await waitFor(() =>
+        expect(guaranteeNonNullable(warn)).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.stringContaining(
+            "Unable to load the functions of materialized view 'ACTIVE_BY_REGION'",
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    integrationTest(
+      "Doesn't read the functions while the graph is being rebuilt, as when Studio leaves text mode, but once it is built",
+    ),
+    async () => {
+      const { editorStore, editorGroup } = await setUpWithFunctions((store) =>
+        runInAction(() => {
+          store.graphState.isUpdatingGraph = true;
+        }),
+      );
+      const elementToEntity = jest.spyOn(
+        editorStore.graphManagerState.graphManager,
+        'elementToEntity',
+      );
+      const panel = getViewPanel(editorGroup, 'ACTIVE_BY_REGION');
+      await within(panel).findByText('Drawing the flow…');
+      expect(
+        within(panel).queryByTestId(LEGEND_CUBE_TEST_ID.DEFINITION_FLOW),
+      ).toBeNull();
+      expect(elementToEntity).not.toHaveBeenCalled();
+
+      await act(async () => {
+        runInAction(() => {
+          editorStore.graphState.isUpdatingGraph = false;
+        });
+      });
+      await findFlowNodes(panel, 3);
+      expect(getCallFrame(panel).textContent).toContain('activeOrders()');
+      expect(elementToEntity).toHaveBeenCalled();
     },
   );
 });
