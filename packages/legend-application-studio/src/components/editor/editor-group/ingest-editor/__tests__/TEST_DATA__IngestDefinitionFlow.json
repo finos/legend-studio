@@ -909,7 +909,7 @@
                 "body": [
                   {
                     "_type": "func",
-                    "function": "olapGroupBy",
+                    "function": "distinct",
                     "parameters": [
                       {
                         "_type": "classInstance",
@@ -919,6 +919,17 @@
                           "path": [
                             "markets::ingest::TradePositionsIngest",
                             "EOD_POSITIONS"
+                          ]
+                        }
+                      },
+                      {
+                        "_type": "classInstance",
+                        "type": "colSpecArray",
+                        "value": {
+                          "colSpecs": [
+                            {
+                              "name": "BOOK_ID"
+                            }
                           ]
                         }
                       }

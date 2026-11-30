@@ -17,8 +17,10 @@
 import { clsx, FunctionIcon, Tooltip } from '@finos/legend-art';
 import {
   createNodeRegistry,
+  CubeRelationFunctionColumns,
   IngestDatasetSource,
   type QueryNode,
+  RelationFunction,
   type StepContainer,
 } from '@finos/legend-cube';
 import {
@@ -130,6 +132,8 @@ type CubeDefinitionStepData = {
   readonly isSqlClause?: boolean | undefined;
   /** Whether a click on it shows its SQL */
   readonly showsSql?: boolean | undefined;
+  /** Whether it is a call of a relation function whose columns Cube doesn't know, drawn dashed */
+  readonly isUnknownFunction?: boolean | undefined;
   /** The user-defined functions its expressions call */
   readonly scalarFunctions?:
     | readonly CubeDefinitionScalarFunction[]
@@ -151,7 +155,7 @@ const CubeDefinitionStep: React.FC<NodeProps<CubeDefinitionStepNode>> = (
   const { node, icon, title, detail, tooltip, isOutput } = props.data;
   const { isSelected, isSelectable, readsParameters } = props.data;
   const { closedCall, sqlIsland, showsSql, scalarFunctions } = props.data;
-  const { isSqlClause } = props.data;
+  const { isSqlClause, isUnknownFunction } = props.data;
   return (
     <>
       <CubeCanvasInputHandles node={node} connectable={false} />
@@ -171,6 +175,7 @@ const CubeDefinitionStep: React.FC<NodeProps<CubeDefinitionStepNode>> = (
             {
               'legend-cube__node--function border-dashed': closedCall,
               'legend-cube__node--sql border-dashed': sqlIsland ?? isSqlClause,
+              'border-dashed': isUnknownFunction,
               'cursor-pointer': isSelectable || showsSql,
               'legend-cube__node--selected ring-2 ring-[var(--color-accent)]':
                 isSelected,
@@ -438,7 +443,15 @@ const CubeDefinitionFlowCanvas: React.FC<CubeDefinitionFlowProps> = (props) => {
           type: CUBE_DEFINITION_STEP_TYPE,
           data: {
             node,
-            icon: sqlClause ? sqlClause.icon : definition?.icon,
+            icon: sqlClause
+              ? sqlClause.icon
+              : node instanceof RelationFunction
+                ? (node.definition?.icon ?? 'function')
+                : definition?.icon,
+            ...(node instanceof RelationFunction &&
+            node.columns === CubeRelationFunctionColumns.UNKNOWN
+              ? { isUnknownFunction: true }
+              : {}),
             title: label.title,
             detail,
             ...(closedCall ? { closedCall } : {}),

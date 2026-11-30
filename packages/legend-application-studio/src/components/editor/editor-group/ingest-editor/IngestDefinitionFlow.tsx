@@ -466,6 +466,10 @@ const MaterializedViewFlow = observer(
     // SQL drawn as one box, its columns not known: the steps after it
     // aren't checked
     const uncheckedSql = entry.describeCubeDefinitionUncheckedSql(reading);
+    // a function Cube has no step for, whose columns it doesn't know: the
+    // steps after it aren't checked
+    const uncheckedFunctions =
+      entry.describeCubeDefinitionUncheckedFunctions(reading);
     // a view of a view: Cube doesn't type a view yet
     const materializedViewsNote =
       entry.describeCubeDefinitionMaterializedViews(reading);
@@ -474,6 +478,11 @@ const MaterializedViewFlow = observer(
         {uncheckedSql !== undefined && (
           <div className="ingest-definition-flow__view__note" role="note">
             {uncheckedSql}
+          </div>
+        )}
+        {uncheckedFunctions !== undefined && (
+          <div className="ingest-definition-flow__view__note" role="note">
+            {uncheckedFunctions}
           </div>
         )}
         {unknownDataSets.length > 0 && (

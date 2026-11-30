@@ -90,7 +90,7 @@ const PLAIN_INGEST_PATH = 'markets::ingest::ReferenceDataIngest';
 const DEFINITION_PURE = `###Ingest IngestDefinition ${INGEST_PATH} {}`;
 /** RANKED_POSITIONS's own Pure, as the engine would write its function */
 const RANKED_POSITIONS_PURE =
-  '|#I{markets::ingest::TradePositionsIngest.EOD_POSITIONS}#->olapGroupBy()';
+  '|#I{markets::ingest::TradePositionsIngest.EOD_POSITIONS}#->distinct(~[BOOK_ID])';
 
 /** A view's function, as the definition's content holds it, as JSON */
 const getViewBody = (name: string): string =>
@@ -600,13 +600,13 @@ describe('The Definition tab of an ingest definition with materialized views', (
       await pick(editorGroup, 'RANKED_POSITIONS');
       const panel = getViewPanel(editorGroup, 'RANKED_POSITIONS');
       within(panel).getByText(
-        'No flow for this view yet: it uses olapGroupBy(), which Cube has no step for yet.',
+        "No flow for this view yet: Cube can't show its distinct() in this form yet.",
       );
       // Cube's own words, under Details
       expect(
         panel.querySelector('.ingest-definition-flow__view__note__details')
           ?.textContent,
-      ).toMatch(/^Details.*olapGroupBy/u);
+      ).toMatch(/^Details.*distinct/u);
       await within(panel).findByText(RANKED_POSITIONS_PURE);
       expect(
         within(panel).queryByTestId(LEGEND_CUBE_TEST_ID.DEFINITION_FLOW),
@@ -1526,8 +1526,10 @@ const SIGNED_OFF_BY_SQL_VIEW: PlainObject = {
 };
 
 /** Opens the Overview of the definition with that view added, on the view, the engine's SQL parser as given */
-const openSqlView = async (
-  parseSQL: (sql: string) => Promise<PlainObject>,
+/** The workspace's definition with a view added, opened at the view's Definition tab */
+const openView = async (
+  view: PlainObject,
+  parseSQL?: (sql: string) => Promise<PlainObject>,
 ): Promise<{ editorGroup: HTMLElement; panel: HTMLElement }> => {
   const editorStore = TEST__provideMockedEditorStore();
   const [ingest, ...others] = TEST_DATA.entities as PlainObject<Entity>[];
@@ -1536,10 +1538,7 @@ const openSqlView = async (
     ...ingest,
     content: {
       ...content,
-      datasets: [
-        ...(content.datasets as PlainObject[]),
-        SIGNED_OFF_BY_SQL_VIEW,
-      ],
+      datasets: [...(content.datasets as PlainObject[]), view],
     },
   } as PlainObject<Entity>;
   const renderResult = await TEST__setUpEditorWithDefaultSDLCData(editorStore, {
@@ -1549,7 +1548,9 @@ const openSqlView = async (
   jest
     .spyOn(graphManager, 'entitiesToPureCode')
     .mockResolvedValue(DEFINITION_PURE);
-  jest.spyOn(graphManager, 'parseSQL').mockImplementation(parseSQL);
+  if (parseSQL) {
+    jest.spyOn(graphManager, 'parseSQL').mockImplementation(parseSQL);
+  }
   await act(async () => {
     await TEST__openElementFromExplorerTree(INGEST_PATH, renderResult);
   });
@@ -1560,12 +1561,15 @@ const openSqlView = async (
     getViewPanel(editorGroup, 'POSITIONS_BY_LEGAL_ENTITY'),
     5,
   );
-  await pick(editorGroup, 'SIGNED_OFF_BY_SQL');
-  return {
-    editorGroup,
-    panel: getViewPanel(editorGroup, 'SIGNED_OFF_BY_SQL'),
-  };
+  const name = view.name as string;
+  await pick(editorGroup, name);
+  return { editorGroup, panel: getViewPanel(editorGroup, name) };
 };
+
+const openSqlView = (
+  parseSQL: (sql: string) => Promise<PlainObject>,
+): Promise<{ editorGroup: HTMLElement; panel: HTMLElement }> =>
+  openView(SIGNED_OFF_BY_SQL_VIEW, parseSQL);
 
 describe('The Definition tab of a definition with a view written in SQL', () => {
   test(
@@ -1764,6 +1768,71 @@ describe('The Definition tab of a definition whose views call user-defined funct
       await findFlowNodes(panel, 3);
       expect(getCallFrame(panel).textContent).toContain('activeOrders()');
       expect(elementToEntity).toHaveBeenCalled();
+    },
+  );
+});
+
+describe('The Definition tab of a definition with a view calling a function Cube has no step for', () => {
+  test(
+    integrationTest(
+      "Draws the function as a step, then the view's filter, and says the filter isn't checked",
+    ),
+    async () => {
+      const source = SIGNED_OFF_BY_SQL_VIEW.source as PlainObject;
+      const lambda = source.function as PlainObject;
+      const [filter] = lambda.body as PlainObject[];
+      const [, condition] = (filter as PlainObject).parameters as PlainObject[];
+      // `#I{…EOD_POSITIONS}#->latest()->filter(…)`, a platform's function
+      const view = {
+        ...SIGNED_OFF_BY_SQL_VIEW,
+        name: 'LATEST_SIGNED_OFF',
+        source: {
+          ...source,
+          function: {
+            ...lambda,
+            body: [
+              {
+                _type: 'func',
+                function: 'filter',
+                parameters: [
+                  {
+                    _type: 'func',
+                    function: 'latest',
+                    parameters: [
+                      {
+                        _type: 'classInstance',
+                        type: 'I',
+                        value: {
+                          metadata: false,
+                          path: [INGEST_PATH, 'EOD_POSITIONS'],
+                        },
+                      },
+                    ],
+                  },
+                  condition,
+                ],
+              },
+            ],
+          },
+        },
+      };
+      const { editorGroup, panel } = await openView(view);
+      const steps = await findFlowNodes(panel, 3);
+      expect(steps.map((step) => step.textContent)).toEqual([
+        expect.stringContaining('EOD_POSITIONS'),
+        'latest()',
+        expect.stringContaining('Filter'),
+      ]);
+      expect(
+        within(panel).getByText(
+          "Cube doesn't know the columns latest() gives, so the steps after it aren't checked.",
+        ),
+      ).toBeDefined();
+      await waitFor(() =>
+        expect(getViewRows(editorGroup)).toContain(
+          'LATEST_SIGNED_OFF | 3 steps',
+        ),
+      );
     },
   );
 });

@@ -986,7 +986,8 @@ describe("Refusing a definition Cube can't draw", () => {
       reason: CubeLambdaReadErrorKind.PARAMETERS,
       message: CUBE_QUERY_READER_MESSAGE.PARAMETER_ROWS('rows'),
     });
-    // what Cube can't read whatever its values gets its own kind
+    // a function Cube has no step for is one step, which shows its values
+    // as Pure prints them, so it reads a parameter as any value
     const olap = readCubeDefinition(
       queryWith([n], {
         _type: 'func',
@@ -995,18 +996,20 @@ describe("Refusing a definition Cube can't draw", () => {
       }),
       withIngestDefinition,
     );
-    expect(olap.kind === 'refused' && olap.reason).toBe(
-      CubeLambdaReadErrorKind.NO_STEP,
-    );
+    expect(olap.kind).toBe('flow');
+    expect(
+      olap.kind === 'flow' &&
+        olap.parameters.map((each) => `${each.name}: ${each.stepIds.join()}`),
+    ).toEqual(['n: relationFunction101']);
   });
 
-  test('Refuses a function Cube has no step for, naming it', () => {
+  test('Refuses a function Cube has no step for whose first value is no rows, naming it', () => {
     expect(
       readCubeDefinition(
         queryOf({
           _type: 'func',
           function: 'olapGroupBy',
-          parameters: [relationOf('POSITIONS_BY_BOOK')],
+          parameters: [{ _type: 'integer', value: 1 }],
         }),
         withIngestDefinition,
       ),

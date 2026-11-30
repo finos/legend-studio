@@ -24,6 +24,7 @@ import {
   assertErrorThrown,
   guaranteeNonNullable,
   LogEvent,
+  uniq,
 } from '@finos/legend-shared';
 import { action, flow, makeObservable, observable } from 'mobx';
 import {
@@ -222,6 +223,16 @@ export class DataProductDefinitionFlowState {
           functionsUnloaded,
           sqlSteps: reading.sqlIslands.length,
           sqlOpened: reading.sqlIslands.filter((island) => island.steps).length,
+          relationFunctions: uniq(
+            reading.relationFunctions
+              .filter((call) => call.listed)
+              .map((call) => call.name),
+          ),
+          unknownRelationFunctions: uniq(
+            reading.relationFunctions
+              .filter((call) => !call.listed)
+              .map((call) => call.name),
+          ),
         });
       } else {
         this.definitionFlow = {
