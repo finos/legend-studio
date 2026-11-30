@@ -32,9 +32,9 @@ flowchart TD
     RR --> E
 ```
 
-Local mode applies to the **workspace editor**: form mode, text mode and Text Studio. The project viewer, the review screen, the showcase viewer and workspace setup keep every call on the engine server. They are read-only screens, and keeping local mode to the editor keeps a test deployment's measurements about editing sessions.
+Local mode applies to the **workspace editor** (form mode, text mode and Text Studio), the **project viewer** and the **showcase viewer**. The review screen and workspace setup keep every call on the engine server. Telemetry tells the three apart by `sourceInfo.sourceType`, so a test deployment can still measure editing sessions alone.
 
-A **session** is one editor: from opening a workspace to leaving it. Each session checks availability once, and a refusal ends local mode for that session only; the next session starts in local mode again.
+A **session** is one editor or one viewer: from opening a workspace, a project view or a showcase to leaving it. Each session checks availability once, and a refusal ends local mode for that session only; the next session starts in local mode again.
 
 ## The contract
 

@@ -24,9 +24,10 @@ import { MockedMonacoEditorAPI } from '@finos/legend-lego/code-editor/test';
 
 export const TEST__getTestEditorStore = (
   pluginManager = LegendStudioPluginManager.create(),
+  extraConfigData = {},
 ): EditorStore => {
   const applicationStore = new ApplicationStore(
-    TEST__getLegendStudioApplicationConfig(),
+    TEST__getLegendStudioApplicationConfig(extraConfigData),
     pluginManager,
   );
   MockedMonacoEditorAPI.createModel.mockReturnValue({
