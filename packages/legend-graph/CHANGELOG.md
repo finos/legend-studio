@@ -1,5 +1,13 @@
 # @finos/legend-graph
 
+## 32.10.5
+
+### Patch Changes
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Export `V1_extractAccessorsFromSQL`, which finds the ingest data sets and access points the SQL of an island, `#SQL{…}#`, names.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Add `parseSQL` to the graph manager, and `SQLToJSON` to the engine client: the engine's tree of an SQL query, as its SQL grammar reads it (`sql/v1/grammar/grammarToJson`).
+
 ## 32.10.4
 
 ### Patch Changes

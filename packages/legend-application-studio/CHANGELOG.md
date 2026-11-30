@@ -1,5 +1,17 @@
 # @finos/legend-application-studio
 
+## 28.22.13
+
+### Patch Changes
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow no longer says a materialized view's columns couldn't be loaded. `readCubeDefinition` lists the views a definition reads apart (`materializedViews`), as Cube doesn't type a view yet, and `describeCubeDefinitionMaterializedViews` gives the note for them; a view's tooltip says so too. An access point's Definition panel (Marketplace, and Studio's data product preview) and the ingest definition Overview show that note, and keep "Couldn't load the columns" for a data set whose ingest definition the host doesn't have. The access point flow's telemetry lists the views (`materializedViews`).
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Open the calls of user-defined functions into containers in Legend Cube's definition flows: the data product preview and the ingest definition Overview's materialized views read the functions from Studio's graph, the dependencies' included, once it is fully built.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - The ingest Overview's flow of a materialized view written with SQL, `#SQL{…}#`, draws the SQL as the steps it says, from the engine's tree of the SQL.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - The ingest Overview's flow of a materialized view written with SQL, `#SQL{…}#`, says the steps after the SQL aren't checked.
+
 ## 28.22.12
 
 ## 28.22.11

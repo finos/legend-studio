@@ -1,5 +1,21 @@
 # @finos/legend-extension-dsl-data-product
 
+## 0.2.17
+
+### Patch Changes
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - An access point's Definition flow draws SQL, `#SQL{…}#`, as the steps its SQL says, in a container, from the engine's tree of the SQL: a click on one shows the SQL. SQL the engine can't parse stays one step.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - An access point's Definition flow draws SQL, `#SQL{…}#`, as one step where it showed only the Pure: a click on the step shows its SQL under the flow, and a note says the steps after it aren't checked.
+
+- [#5974](https://github.com/finos/legend-studio/pull/5974) [`6f733d6`](https://github.com/finos/legend-studio/commit/6f733d66014305f42078260c7aede87d94324f13) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Speed up the `DataProductViewer` tests by resolving only inline styles in `getComputedStyle`.
+
+- [#5974](https://github.com/finos/legend-studio/pull/5974) [`6f733d6`](https://github.com/finos/legend-studio/commit/6f733d66014305f42078260c7aede87d94324f13) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Split the `DataProductViewer` tests into four files, so Jest runs them in parallel and each starts on a fresh page.
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow no longer says a materialized view's columns couldn't be loaded. `readCubeDefinition` lists the views a definition reads apart (`materializedViews`), as Cube doesn't type a view yet, and `describeCubeDefinitionMaterializedViews` gives the note for them; a view's tooltip says so too. An access point's Definition panel (Marketplace, and Studio's data product preview) and the ingest definition Overview show that note, and keep "Couldn't load the columns" for a data set whose ingest definition the host doesn't have. The access point flow's telemetry lists the views (`materializedViews`).
+
+- [#5977](https://github.com/finos/legend-studio/pull/5977) [`00df3c4`](https://github.com/finos/legend-studio/commit/00df3c43a353d5970d56014302817ce3ddfabd4b) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Producer Info shows the data product's owners which ingest data sets are materialized views, and a view's Flow opens its function in a side panel, as Legend Cube's read-only flow or as Pure, with the calls of user-defined functions opened into containers. Each ingest definition is loaded from Depot once, shared with the access points' flows.
+
 ## 0.2.16
 
 ### Patch Changes
