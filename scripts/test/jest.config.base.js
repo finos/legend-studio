@@ -114,6 +114,14 @@ export const getBaseJestConfig = (isGlobal) => {
   /** @type {import('jest').Config} */
   const config = {
     ...baseConfig,
+    transform: {
+      // NOTE: each package is a Jest project with its own transform cache, so we share
+      // the output of Babel between them to not transform the same files once per project
+      '^.+\\.m?[jt]sx?$': [
+        resolve(__dirname, './sharedCacheBabelTransformer.cjs'),
+        { configFile: resolve(__dirname, '../../babel.config.cjs') },
+      ],
+    },
     // Restart workers that exceed this memory threshold after finishing a test file.
     // This prevents workers from accumulating too much memory across test suites
     // and getting OOM-killed by the OS in CI.
