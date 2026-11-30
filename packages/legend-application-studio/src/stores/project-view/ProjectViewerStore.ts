@@ -375,7 +375,8 @@ export class ProjectViewerStore {
     try {
       const stopWatch = new StopWatch();
 
-      // initialize graph manager
+      // initialize graph manager, its engine client given the local engine router
+      this.editorStore.initializeLocalEngineRouter();
       yield this.editorStore.graphManagerState.graphManager.initialize(
         {
           env: this.editorStore.applicationStore.config.env,
@@ -390,6 +391,7 @@ export class ProjectViewerStore {
             payloadDebugger,
             useCookieAuthOnly:
               this.editorStore.applicationStore.config.engineUseCookieAuthOnly,
+            localEngineRouter: this.editorStore.localEngineRouter,
           },
         },
         {
