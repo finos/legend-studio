@@ -20,6 +20,7 @@ import {
   type V1_CreateContractPayload,
   type V1_CreateDataAccessRequestPayload,
   type V1_DataContractsResponse,
+  type V1_DataContract,
   type V1_DataContractSubscriptions,
   type V1_DataProduct,
   type V1_DataProductArtifact,
@@ -177,6 +178,13 @@ export class DataProductDataAccessState {
     | undefined;
   private completedDataRequestApprovedUsersPromise:
     | Promise<Record<string, PlainObject<V1_User>[]>>
+    | undefined;
+  private approvedWorkforceUsersPromise:
+    | Promise<Record<string, PlainObject<V1_User>[]>>
+    | undefined;
+  private userContractIds: string[] = [];
+  private userDataContractsPromise:
+    | Promise<Map<string, V1_DataContract>>
     | undefined;
 
   // actions/data callbacks
@@ -591,10 +599,59 @@ export class DataProductDataAccessState {
     return this.completedDataRequestApprovedUsersPromise;
   }
 
+  getApprovedWorkforceUsers(
+    token: string | undefined,
+  ): Promise<Record<string, PlainObject<V1_User>[]>> {
+    if (!this.approvedWorkforceUsersPromise) {
+      this.approvedWorkforceUsersPromise = this.lakehouseContractServerClient
+        .getApprovedWorkforceUsersForDataProduct(
+          this.entitlementsDataProductDetails.dataProduct.name,
+          this.entitlementsDataProductDetails.deploymentId,
+          token,
+        )
+        .catch((error: unknown) => {
+          this.approvedWorkforceUsersPromise = undefined;
+          throw error;
+        });
+    }
+    return this.approvedWorkforceUsersPromise;
+  }
+
+  getUserDataContract(
+    contractId: string,
+    token: string | undefined,
+  ): Promise<V1_DataContract | undefined> {
+    if (!this.userDataContractsPromise) {
+      this.userDataContractsPromise = this.lakehouseContractServerClient
+        .getDataContractsByIds(this.userContractIds, false, token)
+        .then(
+          (rawResponse) =>
+            new Map(
+              V1_deserializeDataContractResponse(
+                rawResponse,
+                this.graphManagerState.pluginManager.getPureProtocolProcessorPlugins(),
+              ).map((contract) => [
+                contract.dataContract.guid,
+                contract.dataContract,
+              ]),
+            ),
+        )
+        .catch((error: unknown) => {
+          this.userDataContractsPromise = undefined;
+          throw error;
+        });
+    }
+    return this.userDataContractsPromise.then((dataContracts) =>
+      dataContracts.get(contractId),
+    );
+  }
+
   async fetchContracts(tokenProvider: () => string | undefined): Promise<void> {
     this.dataRequestsPromise = undefined;
     this.systemAccountContractApprovedUsersPromise = undefined;
     this.completedDataRequestApprovedUsersPromise = undefined;
+    this.approvedWorkforceUsersPromise = undefined;
+    this.userDataContractsPromise = undefined;
     try {
       this.dataProductViewerState.apgStates.forEach((e) =>
         e.fetchingAccessState.inProgress(),
@@ -614,8 +671,10 @@ export class DataProductDataAccessState {
           this.entitlementsDataProductDetails.deploymentId,
           tokenProvider(),
         ),
-        this.lakehouseContractServerClient.getContractsForUser(
+        this.lakehouseContractServerClient.getContractsForUserOnDataProduct(
           this.applicationStore.identityService.currentUser,
+          this.entitlementsDataProductDetails.dataProduct.name,
+          this.entitlementsDataProductDetails.deploymentId,
           tokenProvider(),
         ),
       ]);
@@ -633,6 +692,10 @@ export class DataProductDataAccessState {
           ),
           rawContract,
         ),
+      );
+
+      this.userContractIds = userContracts.map(
+        (contract) => contract.contractResultLite.guid,
       );
 
       this.setAssociatedContracts(dataProductContracts);

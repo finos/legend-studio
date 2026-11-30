@@ -208,6 +208,26 @@ describe('Lakehouse Data Contract', () => {
       );
     });
 
+    test('refreshing the contract reloads it once', async () => {
+      const { getDataContractSpy } = await setupLakehouseDataContractTest(
+        'contract-pending-pm-id',
+        'pm-task-pending-id',
+        mockContracts.pendingPrivilegeManager,
+        getMockPendingManagerApprovalTasksResponse(),
+        'test-privilege-manager-user-id',
+      );
+      await screen.findByRole('button', { name: 'Approve Task' });
+      expect(getDataContractSpy).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+
+      await waitFor(() => expect(getDataContractSpy).toHaveBeenCalledTimes(2));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(getDataContractSpy).toHaveBeenCalledTimes(2);
+    });
+
     test('disables approve/deny buttons for non-assigned users', async () => {
       await setupLakehouseDataContractTest(
         'contract-pending-pm-id',

@@ -26,12 +26,13 @@ import {
   V1_UserApprovalStatus,
   V1_PermitTaskAction,
   V1_Workflow,
+  V1_EnrichedUserApprovalStatus,
   V1_ResourceType,
   type V1_DataRequestWithWorkflow,
   type V1_EntitlementsDataProductDetailsResponse,
   type V1_PureGraphManager,
 } from '@finos/legend-graph';
-import type { PlainObject } from '@finos/legend-shared';
+import { guaranteeNonNullable, type PlainObject } from '@finos/legend-shared';
 import { TEST__provideMockLegendMarketplaceBaseStore } from '../../../../components/__test-utils__/LegendMarketplaceStoreTestUtils.js';
 import {
   TEST_FULL_PATH,
@@ -295,13 +296,15 @@ describe('EntitlementsDashboardState', () => {
   });
 
   describe('changeTaskStatuses', () => {
-    test('approving a contract task sends the justification to approveTask', async () => {
+    test('approving a contract task sends the justification to approveTasks', async () => {
       const dashboardState = await setupDashboardState('prod');
       const task = createMockTask('task-1', 'contract-1');
-      const approveTaskSpy = createSpy(
+      const approveTasksSpy = createSpy(
         dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
-        'approveTask',
-      ).mockResolvedValue({ status: V1_UserApprovalStatus.APPROVED });
+        'approveTasks',
+      ).mockResolvedValue({
+        'task-1': { status: V1_UserApprovalStatus.APPROVED },
+      });
 
       await flowResult(
         dashboardState.changeTaskStatuses(
@@ -312,21 +315,23 @@ describe('EntitlementsDashboardState', () => {
         ),
       );
 
-      expect(approveTaskSpy).toHaveBeenCalledWith(
-        'task-1',
+      expect(approveTasksSpy).toHaveBeenCalledWith(
+        ['task-1'],
         'token-1',
         'because I said so',
       );
       expect(task.status).toBe(V1_UserApprovalStatus.APPROVED);
     });
 
-    test('denying a contract task sends the justification to denyTask', async () => {
+    test('denying a contract task sends the justification to denyTasks', async () => {
       const dashboardState = await setupDashboardState('prod');
       const task = createMockTask('task-2', 'contract-2');
-      const denyTaskSpy = createSpy(
+      const denyTasksSpy = createSpy(
         dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
-        'denyTask',
-      ).mockResolvedValue({ status: V1_UserApprovalStatus.DENIED });
+        'denyTasks',
+      ).mockResolvedValue({
+        'task-2': { status: V1_UserApprovalStatus.DENIED },
+      });
 
       await flowResult(
         dashboardState.changeTaskStatuses(
@@ -337,8 +342,8 @@ describe('EntitlementsDashboardState', () => {
         ),
       );
 
-      expect(denyTaskSpy).toHaveBeenCalledWith(
-        'task-2',
+      expect(denyTasksSpy).toHaveBeenCalledWith(
+        ['task-2'],
         'token-2',
         'does not meet policy',
       );
@@ -445,12 +450,14 @@ describe('EntitlementsDashboardState', () => {
       const passingTask = createMockTask('task-6', 'contract-6');
       createSpy(
         dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
-        'approveTask',
-      ).mockImplementation(async (taskId) =>
-        taskId === 'task-5'
-          ? { status: V1_UserApprovalStatus.PENDING, errorMessage: 'boom' }
-          : { status: V1_UserApprovalStatus.APPROVED },
-      );
+        'approveTasks',
+      ).mockResolvedValue({
+        'task-5': {
+          status: V1_UserApprovalStatus.PENDING,
+          errorMessage: 'boom',
+        },
+        'task-6': { status: V1_UserApprovalStatus.APPROVED },
+      });
 
       const result = await flowResult(
         dashboardState.changeTaskStatuses(
@@ -469,24 +476,23 @@ describe('EntitlementsDashboardState', () => {
       expect(passingTask.status).toBe(V1_UserApprovalStatus.APPROVED);
     });
 
-    test('sends requests in batches and reports progress instead of per-task notifications', async () => {
+    test('sends one request per batch and reports progress instead of per-task notifications', async () => {
       const dashboardState = await setupDashboardState('prod');
       const tasks = Array.from({ length: TASK_ACTION_BATCH_SIZE + 1 }, (_, i) =>
         createMockTask(`task-${i}`, `contract-${i}`),
       );
       dashboardState.pendingTasks = tasks;
-      let inFlight = 0;
-      let maxInFlight = 0;
-      const approveTaskSpy = createSpy(
+      const approveTasksSpy = createSpy(
         dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
-        'approveTask',
-      ).mockImplementation(async () => {
-        inFlight += 1;
-        maxInFlight = Math.max(maxInFlight, inFlight);
-        await Promise.resolve();
-        inFlight -= 1;
-        return { status: V1_UserApprovalStatus.APPROVED };
-      });
+        'approveTasks',
+      ).mockImplementation(async (taskIds) =>
+        Object.fromEntries(
+          taskIds.map((taskId) => [
+            taskId,
+            { status: V1_UserApprovalStatus.APPROVED },
+          ]),
+        ),
+      );
       const { applicationStore } = dashboardState.lakehouseEntitlementsStore;
       const notifySuccessSpy = createSpy(
         applicationStore.notificationService,
@@ -507,8 +513,9 @@ describe('EntitlementsDashboardState', () => {
       );
 
       expect(result.successCount).toBe(tasks.length);
-      expect(approveTaskSpy).toHaveBeenCalledTimes(tasks.length);
-      expect(maxInFlight).toBe(TASK_ACTION_BATCH_SIZE);
+      expect(
+        approveTasksSpy.mock.calls.map(([taskIds]) => taskIds.length),
+      ).toEqual([TASK_ACTION_BATCH_SIZE, 1]);
       expect(notifySuccessSpy).not.toHaveBeenCalled();
       expect(setBlockingAlertSpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -517,6 +524,169 @@ describe('EntitlementsDashboardState', () => {
       );
       expect(setBlockingAlertSpy).toHaveBeenLastCalledWith(undefined);
       expect(dashboardState.pendingTasks).not.toBe(tasks);
+    });
+  });
+
+  describe('fetchPendingTasks', () => {
+    test('returns the tasks with their contracts from a single call', async () => {
+      const dashboardState = await setupDashboardState('prod');
+      const getPendingTasksSpy = createSpy(
+        dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
+        'getPendingTasks',
+      ).mockResolvedValue({
+        dataOwner: [{ taskId: 'task-1', dataContractId: 'contract-1' }],
+        privilegeManager: [{ taskId: 'task-2', dataContractId: 'contract-1' }],
+        contracts: {
+          'contract-1': {
+            guid: 'contract-1',
+            resourceId: 'dp-1',
+            deploymentId: PROD_DEPLOYMENT_ID,
+            consumer: { _type: 'AdHocTeam', users: [] },
+          },
+        },
+      });
+
+      const { tasks, taskContractMap } = await flowResult(
+        dashboardState.fetchPendingTasks('token-1'),
+      );
+
+      expect(tasks.map((task) => task.taskId)).toEqual(['task-1', 'task-2']);
+      expect(taskContractMap.get('contract-1')?.resourceId).toBe('dp-1');
+      expect(getPendingTasksSpy).toHaveBeenCalledWith(
+        dashboardState.lakehouseEntitlementsStore.applicationStore
+          .identityService.currentUser,
+        'token-1',
+      );
+    });
+
+    test('a missing or null contracts map is read as no contracts', async () => {
+      const dashboardState = await setupDashboardState('prod');
+      const getPendingTasksSpy = createSpy(
+        dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
+        'getPendingTasks',
+      );
+
+      for (const response of [{}, { contracts: null }]) {
+        getPendingTasksSpy.mockResolvedValueOnce(response);
+        const { tasks, taskContractMap } = await flowResult(
+          dashboardState.fetchPendingTasks('token-1'),
+        );
+        expect(tasks).toHaveLength(0);
+        expect(taskContractMap.size).toBe(0);
+      }
+    });
+  });
+
+  describe('fetchContractDeploymentEnvironments', () => {
+    test('fetches the environment of all unique deployments in a single call', async () => {
+      const dashboardState = await setupDashboardState('prod');
+      const { prodContract1, prodContract2, prodParContract1 } =
+        buildStandardTestData();
+      const getDataProductsSpy = createSpy(
+        dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
+        'getDataProductsByIdsAndDIDs',
+      ).mockResolvedValue({
+        dataProducts: [
+          {
+            id: 'dp-prod-2',
+            deploymentId: PROD_DEPLOYMENT_ID,
+            lakehouseEnvironment: {
+              type: V1_EntitlementsLakehouseEnvironmentType.PRODUCTION,
+            },
+          },
+          {
+            id: 'dp-pp-1',
+            deploymentId: PROD_PAR_DEPLOYMENT_ID,
+            lakehouseEnvironment: {
+              type: V1_EntitlementsLakehouseEnvironmentType.PRODUCTION_PARALLEL,
+            },
+          },
+        ],
+      });
+
+      const envMap = await flowResult(
+        dashboardState.fetchContractDeploymentEnvironments(
+          [prodContract1, prodContract2, prodParContract1],
+          'token-1',
+        ),
+      );
+
+      expect(getDataProductsSpy).toHaveBeenCalledTimes(1);
+      expect(getDataProductsSpy).toHaveBeenCalledWith(
+        [
+          { id: 'dp-prod-2', deploymentId: PROD_DEPLOYMENT_ID },
+          { id: 'dp-pp-1', deploymentId: PROD_PAR_DEPLOYMENT_ID },
+        ],
+        'token-1',
+      );
+      expect(envMap).toEqual(
+        new Map([
+          [
+            PROD_DEPLOYMENT_ID,
+            V1_EntitlementsLakehouseEnvironmentType.PRODUCTION,
+          ],
+          [
+            PROD_PAR_DEPLOYMENT_ID,
+            V1_EntitlementsLakehouseEnvironmentType.PRODUCTION_PARALLEL,
+          ],
+        ]),
+      );
+    });
+  });
+
+  describe('updateContract', () => {
+    test('refreshes the contract from a single call for its user statuses', async () => {
+      const dashboardState = await setupDashboardState('prod');
+      const applicationStore =
+        dashboardState.lakehouseEntitlementsStore.applicationStore;
+      applicationStore.identityService.setCurrentUser('me');
+      const otherContract = createMockContractWithUserStatus(
+        createMockLiteDataContract('contract-2', PROD_DEPLOYMENT_ID, 'dp-2'),
+      );
+      dashboardState.allContractsForUser = [
+        createMockContractWithUserStatus(
+          createMockLiteDataContract('contract-1', PROD_DEPLOYMENT_ID, 'dp-1'),
+        ),
+        otherContract,
+      ];
+      const getContractUserStatusesSpy = createSpy(
+        dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient,
+        'getContractUserStatuses',
+      ).mockResolvedValue({
+        contract: {
+          guid: 'contract-1',
+          createdBy: 'me',
+          resourceId: 'dp-1',
+          deploymentId: PROD_DEPLOYMENT_ID,
+          consumer: { _type: 'AdHocTeam', users: [] },
+        },
+        userStatuses: [
+          { user: 'me', status: V1_EnrichedUserApprovalStatus.APPROVED },
+          {
+            user: 'other-user',
+            status: V1_EnrichedUserApprovalStatus.PENDING_DATA_OWNER_APPROVAL,
+          },
+        ],
+      });
+
+      await flowResult(dashboardState.updateContract('contract-1', 'token-1'));
+
+      expect(getContractUserStatusesSpy).toHaveBeenCalledWith(
+        'contract-1',
+        'token-1',
+      );
+      expect(
+        guaranteeNonNullable(dashboardState.allContractsForUser).map(
+          (contract) => contract.status,
+        ),
+      ).toEqual([V1_EnrichedUserApprovalStatus.APPROVED, otherContract.status]);
+      expect(
+        Array.from(
+          guaranteeNonNullable(
+            dashboardState.allContractsCreatedByUserMap.get('contract-1'),
+          ).members.keys(),
+        ),
+      ).toEqual(['me', 'other-user']);
     });
   });
 
@@ -576,6 +746,50 @@ describe('EntitlementsDashboardState', () => {
         TEST_GAV.artifactId,
         TEST_GAV.versionId,
         TEST_FULL_PATH,
+      );
+    });
+  });
+
+  describe('fetchPendingDataRequestTasks', () => {
+    test('fetches details for all unique data requests in a single call', async () => {
+      const dashboardState = await setupDashboardState('prod');
+      const client =
+        dashboardState.lakehouseEntitlementsStore.lakehouseContractServerClient;
+      const createEntry = (taskId: string, dataRequestId: string) => ({
+        workflowId: 'workflow-1',
+        dataRequestId,
+        workflowUrl: 'url',
+        task: {
+          _type: 'DataOwnerApprovalTask',
+          taskId,
+          status: 'OPEN',
+          assignees: [],
+          url: 'url',
+          consumer: { _type: 'AdHocTeam', users: [] },
+        },
+      });
+      createSpy(client, 'getPendingDataRequestTasks').mockResolvedValue({
+        dataOwner: [
+          createEntry('task-1', 'dr-1'),
+          createEntry('task-2', 'dr-1'),
+          createEntry('task-3', 'dr-2'),
+        ],
+        privilegeManager: [],
+      });
+      const getDataAccessRequestsWithWorkflowSpy = createSpy(
+        client,
+        'getDataAccessRequestsWithWorkflow',
+      ).mockResolvedValue({ dataRequests: [] });
+
+      const { tasks } = await flowResult(
+        dashboardState.fetchPendingDataRequestTasks('token-1'),
+      );
+
+      expect(tasks).toHaveLength(3);
+      expect(getDataAccessRequestsWithWorkflowSpy).toHaveBeenCalledTimes(1);
+      expect(getDataAccessRequestsWithWorkflowSpy).toHaveBeenCalledWith(
+        ['dr-1', 'dr-2'],
+        'token-1',
       );
     });
   });

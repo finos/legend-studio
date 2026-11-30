@@ -91,7 +91,9 @@ export const LegendMarketplaceIconToolbar = observer(() => {
             tokenRef.current,
           );
           const tasks = deserialize(
-            V1_pendingTasksResponseModelSchema,
+            V1_pendingTasksResponseModelSchema(
+              applicationStore.pluginManager.getPureProtocolProcessorPlugins(),
+            ),
             pendingTasks,
           );
           const privilegeManagerCount = tasks.privilegeManager.length;
@@ -117,6 +119,7 @@ export const LegendMarketplaceIconToolbar = observer(() => {
     marketplaceStore.userSearchService,
     marketplaceStore.pendingTasksCache,
     applicationStore.logService,
+    applicationStore.pluginManager,
     applicationStore.config.options.showDevFeatures,
   ]);
 

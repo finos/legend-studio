@@ -155,9 +155,10 @@ describe('DataProductDataAccessState', () => {
       buildCompletedRequest('request-a', 'MULTI_GROUP_A'),
       buildCompletedRequest('request-b', 'MULTI_GROUP_B'),
     ]);
-    createSpy(client, 'getApprovedWorkforceUsersForAPG').mockResolvedValue({
-      approvedUsers: [],
-    });
+    createSpy(
+      client,
+      'getApprovedWorkforceUsersForDataProduct',
+    ).mockResolvedValue({});
     const getApprovedUsersForCompletedDataRequestsSpy = createSpy(
       client,
       'getApprovedUsersForCompletedDataRequests',
@@ -280,6 +281,39 @@ describe('DataProductDataAccessState', () => {
     expect(typed(apgState.allApprovedUsers)).toEqual([
       ['system-account-a', V1_UserType.SYSTEM_ACCOUNT],
       ['system-account-w', V1_UserType.SYSTEM_ACCOUNT],
+    ]);
+  });
+
+  test('approved workforce users are fetched once for every access point group', async () => {
+    const viewerState =
+      await TEST__getDataProductViewerState(mockSDLCDataProduct);
+    runInAction(() => {
+      viewerState.entitlementsDataProductDetails =
+        mockEntitlementsSDLCDataProduct;
+    });
+    const dataAccessState = TEST__getDataProductDataAccessState(
+      viewerState,
+      mockEntitlementsSDLCDataProduct,
+    );
+    const client = dataAccessState.lakehouseContractServerClient;
+    const apgState = guaranteeNonNullable(viewerState.apgStates[0]);
+    createSpy(client, 'getDataRequestsForDataProduct').mockResolvedValue({
+      dataRequests: [],
+    });
+    const getApprovedWorkforceUsersForDataProductSpy = createSpy(
+      client,
+      'getApprovedWorkforceUsersForDataProduct',
+    ).mockResolvedValue({
+      [apgState.apg.id]: [{ name: 'approved-user' }],
+      OTHER_GROUP: [{ name: 'other-user' }],
+    });
+
+    await flowResult(apgState.fetchApprovedWorkforceUsers(client, 'token'));
+    await flowResult(apgState.fetchApprovedWorkforceUsers(client, 'token'));
+
+    expect(getApprovedWorkforceUsersForDataProductSpy).toHaveBeenCalledTimes(1);
+    expect(apgState.approvedWorkforceUsers.map((user) => user.name)).toEqual([
+      'approved-user',
     ]);
   });
 });

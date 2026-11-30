@@ -325,7 +325,6 @@ export const WorkflowDataAccessRequestTask =
                     ),
                   )
                 }
-                onRefresh={handleRefresh}
                 isReadOnly={true}
               />
             </div>

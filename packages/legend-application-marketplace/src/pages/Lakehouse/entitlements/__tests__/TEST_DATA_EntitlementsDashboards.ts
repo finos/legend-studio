@@ -63,6 +63,7 @@ export const createMockRawContractForUserResponse = (
 export const createMockDataProductDetailsResponse = (deploymentId: number) => ({
   dataProducts: [
     {
+      deploymentId,
       lakehouseEnvironment: {
         type:
           deploymentId === PROD_DEPLOYMENT_ID
@@ -174,6 +175,22 @@ export const mockPendingTasksRawResponse = {
       type: 'DATA_OWNER_APPROVAL',
     },
   ],
+  contracts: Object.fromEntries(
+    Object.entries(taskContractDescriptions).map(
+      ([guid, { description, deploymentId }]) => [
+        guid,
+        {
+          description,
+          guid,
+          consumer: { _type: 'AdHocTeam', users: [] },
+          resourceId: 'TestDataProduct',
+          resourceType: 'ACCESS_POINT_GROUP',
+          deploymentId,
+          accessPointGroup: 'TestAPG',
+        },
+      ],
+    ),
+  ),
 };
 
 export const mockContractsForUserRawResponse = [
