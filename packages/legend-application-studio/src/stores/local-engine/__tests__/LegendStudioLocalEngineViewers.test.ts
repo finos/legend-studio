@@ -125,7 +125,7 @@ test(
 
 test(
   unitTest(
-    'The viewers give their engine client no local engine router where local mode is off',
+    'The project viewer gives its engine client no local engine router where local mode is off',
   ),
   async () => {
     const editorStore = TEST__getEditorStore('off');
@@ -134,6 +134,31 @@ test(
       new ProjectViewerStore(editorStore).buildGraph([], new Map()),
     ).catch(noop());
     await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(editorStore.localEngineRouter).toBeUndefined();
+    expect(
+      initialize.mock.calls[0]?.[0].clientConfig.localEngineRouter,
+    ).toBeUndefined();
+  },
+);
+
+test(
+  unitTest(
+    'The showcase viewer gives its engine client no local engine router where local mode is off',
+  ),
+  async () => {
+    const editorStore = TEST__getEditorStore('off');
+    const initialize = spyOnGraphManagerInitialization(editorStore);
+    jest
+      .spyOn(ShowcaseRegistryServerClient.prototype, 'getShowcase')
+      .mockResolvedValue(TEST_DATA__showcase);
+    flowResult(
+      new ShowcaseViewerStore(editorStore).initialize({
+        showcasePath: 'showcase/path',
+      }),
+    ).catch(noop());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(initialize).toHaveBeenCalledTimes(1);
     expect(editorStore.localEngineRouter).toBeUndefined();
     expect(
       initialize.mock.calls[0]?.[0].clientConfig.localEngineRouter,

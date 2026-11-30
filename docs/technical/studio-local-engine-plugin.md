@@ -32,9 +32,9 @@ flowchart TD
     RR --> E
 ```
 
-Local mode applies to the **workspace editor**: form mode, text mode and Text Studio. The project viewer, the review screen, the showcase viewer and workspace setup keep every call on the engine server. They are read-only screens, and keeping local mode to the editor keeps a test deployment's measurements about editing sessions.
+Local mode applies to the **workspace editor** (form mode, text mode and Text Studio), the **project viewer** and the **showcase viewer**. The review screen and workspace setup keep every call on the engine server. Telemetry tells the three apart by `sourceInfo.sourceType`, so a test deployment can still measure editing sessions alone.
 
-A **session** is one editor: from opening a workspace to leaving it. Each session checks availability once, and a refusal ends local mode for that session only; the next session starts in local mode again.
+A **session** is one editor or one viewer: from opening a workspace, a project view or a showcase to leaving it. Each session checks availability once, and a refusal ends local mode for that session only; the next session starts in local mode again.
 
 ## The contract
 
@@ -189,7 +189,7 @@ Each local call records an `engine.local-engine.call` event, and an unavailable 
 
 ## Rules a local engine must keep
 
-- **Same request, same answer.** The engine receives what the server would and answers the route's own status and body, error JSON included. Studio commits the JSON a parse returns, so a difference from the server's JSON is a difference in what users commit.
+- **Same request, same answer.** The engine receives what the server would and answers the route's own status and body, error JSON included. Studio commits the JSON a parse returns, so a difference from the server's JSON is a difference in what users commit. The whole answer counts, not only the part the workspace editor reads: the showcase viewer keeps the section index a parse returns, which holds the code's `import` lines, where the workspace editor drops it.
 - **Refuse rather than guess.** When the engine can't do something the server can, it should mark the answer as a refusal, so the call runs on the server, rather than answer differently.
 - **`isAvailable()` is about the browser, not the call.** It decides once per session whether the engine can run here. It must not depend on any call's content.
 - **Nothing loaded early.** Anything heavy belongs behind a dynamic `import()`.

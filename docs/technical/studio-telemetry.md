@@ -455,6 +455,7 @@ Design notes:
 - **`refused` means the call reran on the engine server,** and the session left local mode: no later `call` event comes from that session.
 - **`unavailable` fires at most once per session,** before its first local call: every call of that session then goes to the engine server.
 - **No content.** Neither event carries model text, JSON or element paths.
+- **Editor and viewer sessions.** The events come from the workspace editor, the project viewer and the showcase viewer. `sourceInfo.sourceType` tells them apart: `legend-source-studio-project-workspace`, `legend-source-project-projectId` or `legend-source-project-gav`, and `legend-source-studio-showcase`.
 
 ## Worked example: who uses text mode, and how do they leave it?
 
