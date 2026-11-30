@@ -146,7 +146,7 @@ import {
 } from '../../graph/metamodel/pure/packageableElements/ingest/IngestDefinition.js';
 import {
   TEST_DATA__FunctionTestDataRoundtrip,
-  TEST_DATA__FunctionTestDataWithDataResolverProtocol,
+  TEST_DATA__FunctionTestDataWithLegacyProtocol,
 } from './roundtripTestData/TEST_DATA__FunctionTestDataRoundtrip.js';
 
 describe(unitTest('M2M graph roundtrip'), () => {
@@ -603,15 +603,15 @@ describe(unitTest('Ingest definition'), () => {
 });
 
 describe(unitTest('Function test data'), () => {
-  test('Function test suites with legacy function test data and reference data resolvers roundtrip', async () => {
+  test('Function test suites with base and reference data resolvers roundtrip', async () => {
     await TEST__checkBuildingElementsRoundtrip(
       TEST_DATA__FunctionTestDataRoundtrip,
     );
   });
 
-  test('Function test data in data resolver protocol is serialized as legacy function test data', async () => {
+  test('Legacy function test data protocol is serialized as data resolvers', async () => {
     await TEST__checkBuildingResolvedElements(
-      TEST_DATA__FunctionTestDataWithDataResolverProtocol,
+      TEST_DATA__FunctionTestDataWithLegacyProtocol,
       TEST_DATA__FunctionTestDataRoundtrip,
     );
   });
@@ -624,11 +624,11 @@ describe(unitTest('Function test data'), () => {
     );
     await TEST__checkGraphHashUnchanged(
       graphManagerState,
-      TEST_DATA__FunctionTestDataWithDataResolverProtocol,
+      TEST_DATA__FunctionTestDataWithLegacyProtocol,
     );
     expect(
       await graphManagerState.graphManager.buildHashesIndex(
-        TEST_DATA__FunctionTestDataWithDataResolverProtocol,
+        TEST_DATA__FunctionTestDataWithLegacyProtocol,
       ),
     ).toEqual(
       await graphManagerState.graphManager.buildHashesIndex(

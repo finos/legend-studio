@@ -22,7 +22,6 @@ import {
   list,
   custom,
   raw,
-  serialize,
   deserialize,
 } from 'serializr';
 import type { PureProtocolProcessorPlugin } from '../../../../PureProtocolProcessorPlugin.js';
@@ -50,10 +49,7 @@ import {
   V1_deserializeDataResolver,
   V1_serializeDataResolver,
 } from './V1_DataResolverSerializationHelper.js';
-import {
-  V1_deserializeEmbeddedDataType,
-  V1_serializeEmbeddedDataType,
-} from './V1_DataElementSerializationHelper.js';
+import { V1_deserializeEmbeddedDataType } from './V1_DataElementSerializationHelper.js';
 import {
   V1_FunctionParameterValue,
   V1_FunctionTest,
@@ -100,20 +96,6 @@ const V1_deserializeDataElementReferenceValue = (
   return deserialize(V1_packageableElementPointerModelSchema, json);
 };
 
-const V1_serializeFunctionTestData = (
-  protocol: V1_FunctionTestData,
-  plugins: PureProtocolProcessorPlugin[],
-): PlainObject<V1_FunctionTestData> => {
-  return {
-    data: V1_serializeEmbeddedDataType(protocol.data, plugins),
-    doc: protocol.doc,
-    packageableElementPointer: serialize(
-      V1_packageableElementPointerModelSchema,
-      protocol.packageableElementPointer,
-    ),
-  };
-};
-
 const V1_deserializeFunctionTestData = (
   json: PlainObject<V1_FunctionTestData>,
   plugins: PureProtocolProcessorPlugin[],
@@ -140,19 +122,6 @@ const V1_deserializeFunctionTestData = (
   return functionTestData;
 };
 
-const V1_serializeFunctionTestDataResolver = (
-  protocol: V1_DataResolver,
-  plugins: PureProtocolProcessorPlugin[],
-): PlainObject<V1_DataResolver> => {
-  if (protocol instanceof V1_BaseDataResolver) {
-    const functionTestData = new V1_FunctionTestData();
-    functionTestData.packageableElementPointer = protocol.elementPointer;
-    functionTestData.data = protocol.data;
-    return V1_serializeFunctionTestData(functionTestData, plugins);
-  }
-  return V1_serializeDataResolver(protocol, plugins);
-};
-
 const V1_deserializeFunctionTestDataResolver = (
   json: PlainObject<V1_DataResolver>,
   plugins: PureProtocolProcessorPlugin[],
@@ -175,8 +144,7 @@ export const V1_functionTestSuiteModelSchema = (
     doc: optional(primitive()),
     id: primitive(),
     testData: customList(
-      (val: V1_DataResolver) =>
-        V1_serializeFunctionTestDataResolver(val, plugins),
+      (val: V1_DataResolver) => V1_serializeDataResolver(val, plugins),
       (val) => V1_deserializeFunctionTestDataResolver(val, plugins),
       {
         INTERNAL__forceReturnEmptyInTest: true,

@@ -136,8 +136,9 @@ export const TEST_DATA__FunctionTestDataRoundtrip = [
       id: 'baseOnly',
       testData: [
         {
+          _type: 'baseDataResolver',
           data: personRelationElementsData('John'),
-          packageableElementPointer: {
+          elementPointer: {
             path: 'my::TestDB',
           },
         },
@@ -155,8 +156,9 @@ export const TEST_DATA__FunctionTestDataRoundtrip = [
           },
         },
         {
+          _type: 'baseDataResolver',
           data: personRelationElementsData('Nicole'),
-          packageableElementPointer: {
+          elementPointer: {
             path: 'my::TestDB',
           },
         },
@@ -166,7 +168,7 @@ export const TEST_DATA__FunctionTestDataRoundtrip = [
   ]),
 ];
 
-export const TEST_DATA__FunctionTestDataWithDataResolverProtocol = [
+export const TEST_DATA__FunctionTestDataWithLegacyProtocol = [
   ...supportingEntities,
   functionEntity([
     {
@@ -174,9 +176,8 @@ export const TEST_DATA__FunctionTestDataWithDataResolverProtocol = [
       id: 'baseOnly',
       testData: [
         {
-          _type: 'baseDataResolver',
           data: personRelationElementsData('John'),
-          elementPointer: {
+          packageableElementPointer: {
             path: 'my::TestDB',
           },
         },
