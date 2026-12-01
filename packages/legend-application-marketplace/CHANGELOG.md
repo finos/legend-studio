@@ -1,5 +1,11 @@
 # @finos/legend-application-marketplace
 
+## 0.5.25
+
+### Patch Changes
+
+- [#5988](https://github.com/finos/legend-studio/pull/5988) [`5d1a7d4`](https://github.com/finos/legend-studio/commit/5d1a7d4abb4426955673fab5ebdfe7c662471ebc) ([@yash0024](https://github.com/yash0024)) - The entitlements dashboard now reads contract details from the pending tasks response, looks up data product environments and pending data request details in a single call each, approves or denies contract tasks with one call per batch, and refreshes a contract from a single call for its user statuses. The contract task and data access request pages no longer reload the request a second time when it is refreshed.
+
 ## 0.5.24
 
 ## 0.5.23

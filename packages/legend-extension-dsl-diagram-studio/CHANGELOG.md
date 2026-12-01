@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-diagram-studio
 
+## 0.0.120
+
 ## 0.0.119
 
 ## 0.0.118

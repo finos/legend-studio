@@ -1,5 +1,13 @@
 # @finos/legend-graph
 
+## 32.10.6
+
+### Patch Changes
+
+- [#5988](https://github.com/finos/legend-studio/pull/5988) [`5d1a7d4`](https://github.com/finos/legend-studio/commit/5d1a7d4abb4426955673fab5ebdfe7c662471ebc) ([@yash0024](https://github.com/yash0024)) - The pending tasks response now includes the contracts of the returned tasks, and add a model for a contract's user statuses that returns the contract once alongside each user's status.
+
+- [#5987](https://github.com/finos/legend-studio/pull/5987) [`d5f2892`](https://github.com/finos/legend-studio/commit/d5f2892afb05ced5a3235b3cdb268e2071f0aaed) ([@yash0024](https://github.com/yash0024)) - Serialize function test suite `BaseDataResolver` test data in the data resolver protocol shape (`baseDataResolver`) instead of the legacy `FunctionTestData` shape. Legacy function test data is still deserialized.
+
 ## 32.10.5
 
 ### Patch Changes

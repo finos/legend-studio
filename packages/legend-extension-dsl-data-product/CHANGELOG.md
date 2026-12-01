@@ -1,5 +1,11 @@
 # @finos/legend-extension-dsl-data-product
 
+## 0.2.18
+
+### Patch Changes
+
+- [#5988](https://github.com/finos/legend-studio/pull/5988) [`5d1a7d4`](https://github.com/finos/legend-studio/commit/5d1a7d4abb4426955673fab5ebdfe7c662471ebc) ([@yash0024](https://github.com/yash0024)) - The data product viewer now fetches only the user's contracts on the data product being viewed, fetches those contracts in a single call without their members, and fetches approved workforce users for all access point groups in a single call. Refreshing a data access request viewer now reloads it once instead of up to three times.
+
 ## 0.2.17
 
 ### Patch Changes
