@@ -343,13 +343,34 @@ describe("Calls Cube can't open: one box each", () => {
     expect(flow.uncheckedStepIds).toEqual([]);
   });
 
-  test("A function whose body Cube can't draw, in Cube's words; the steps after it unchecked", async () => {
+  test("A function whose body Cube can't draw, in Cube's words; the steps after it checked by the columns it declares", async () => {
+    // a function Cube has no step for, its first value no rows
+    const undrawable = functionOf(
+      'undrawable',
+      [],
+      [call('olapGroupBy', integer(1))],
+    );
+    const flow = asFlow(
+      await readWithFunctions(
+        lambdaOf([call('limit', call('shop::test::undrawable'), integer(10))]),
+        [...ELEMENTS, undrawable],
+      ),
+    );
+    expect(callsOf(flow)).toEqual([
+      'undrawable() closed:notDrawable [function101]',
+    ]);
+    expect(flow.functionCalls[0]?.closedMessage).toContain('olapGroupBy');
+    expect(flow.uncheckedStepIds).toEqual([]);
+  });
+
+  test('A function whose body calls a relation function Cube has no step for is opened, the call a step of its body', async () => {
     const flow = await read('latest_customer_orders');
     expect(callsOf(flow)).toEqual([
-      'latestCustomerOrders() closed:notDrawable [function101]',
+      'latestCustomerOrders() opened [ingestDataset101, ingestDataset102, relationFunction101]',
     ]);
-    expect(flow.functionCalls[0]?.closedMessage).toContain('asOfJoin');
-    expect(flow.uncheckedStepIds).toEqual(['limit101']);
+    expect(flow.relationFunctions).toMatchObject([
+      { stepId: 'relationFunction101', name: 'asOfJoin', listed: true },
+    ]);
   });
 
   test("A function the host doesn't have", async () => {
@@ -562,5 +583,54 @@ describe('Loading the functions a definition calls', () => {
     );
     expect(functions.named('shop::orders::activeOrders')).toHaveLength(1);
     expect(functions.named('shop::orders::other')).toEqual([]);
+  });
+});
+
+describe('Relation functions Cube has no step of its own for, with user-defined functions', () => {
+  test("A body that calls one is opened, the call a step of the body's container", async () => {
+    const latestActive = functionOf(
+      'latestActive',
+      [],
+      [call('latest', filterActive(ORDERS))],
+    );
+    const flow = asFlow(
+      await readWithFunctions(lambdaOf([call('shop::test::latestActive')]), [
+        ...ELEMENTS,
+        latestActive,
+      ]),
+    );
+    expect(stepTypes(flow)).toEqual([
+      'ingestDataset',
+      'filter',
+      'relationFunction',
+    ]);
+    expect(callsOf(flow)).toEqual([
+      'latestActive() opened [ingestDataset101, filter101, relationFunction101]',
+    ]);
+  });
+
+  test("One of Cube's list, called by its path, isn't asked for as a user-defined function", async () => {
+    const asked: string[][] = [];
+    const lambda = lambdaOf([
+      call(
+        'meta::pure::functions::relation::union',
+        call('shop::orders::activeOrders'),
+        call('shop::orders::activeOrders'),
+      ),
+    ]);
+    const flow = asFlow(
+      readCubeDefinition(lambda, {
+        functions: await loadCubeDefinitionFunctions(
+          lambda,
+          loaderOver(ELEMENTS, asked),
+        ),
+        getIngestDefinition,
+      }),
+    );
+    expect(asked.flat()).toEqual(['shop::orders::activeOrders']);
+    expect(flow.relationFunctions).toMatchObject([
+      { name: 'meta::pure::functions::relation::union', listed: true },
+    ]);
+    expect(flow.uncheckedStepIds).toEqual([]);
   });
 });

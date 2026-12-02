@@ -124,6 +124,14 @@ export type DefinitionFlow_TelemetryData = {
   sqlSteps: number;
   /** How many of its SQL are drawn as the steps of their SQL, not one box */
   sqlOpened: number;
+  /**
+   * The functions it calls that take relations and give one, which Cube has
+   * no step of its own for, each once, as the calls name them: those of
+   * Cube's list of relation functions, e.g. `union`
+   */
+  relationFunctions: string[];
+  /** As `relationFunctions`, those not in Cube's list, drawn with no columns known, e.g. `latest` */
+  unknownRelationFunctions: string[];
 };
 
 /** Why Legend Cube can't read a definition, so it shows as Pure */

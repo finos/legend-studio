@@ -27,6 +27,7 @@ export {
 export {
   CUBE_DEFINITION_SQL_OPEN_STEPS,
   describeCubeDefinitionUncheckedSql,
+  describeCubeDefinitionUncheckedFunctions,
   findCubeDefinitionIngestDefinitions,
   findCubeDefinitionSql,
   getCubeDefinitionSqlFoldedAtFirst,
@@ -43,6 +44,7 @@ export {
   type CubeDefinitionReading,
   type CubeDefinitionReadOptions,
   type CubeDefinitionRefusal,
+  type CubeDefinitionRelationFunction,
   type CubeDefinitionSqlIsland,
   type CubeDefinitionSqlStep,
   type CubeDefinitionStep,

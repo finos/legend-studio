@@ -44,6 +44,15 @@ export const CUBE_DEFINITION_FLOW_MESSAGE = {
     names.length === 1
       ? `${listNames(names)} is a materialized view, whose columns Cube doesn't read yet, so the steps after it aren't checked.`
       : `${listNames(names)} are materialized views, whose columns Cube doesn't read yet, so the steps after them aren't checked.`,
+  /**
+   * The note over a flow whose relation functions Cube doesn't know the
+   * columns of have steps after them, by their names on their steps, e.g.
+   * `deduplicate()` or "Project"
+   */
+  RELATION_FUNCTIONS_UNCHECKED: (names: readonly string[]): string =>
+    names.length === 1
+      ? `Cube doesn't know the columns ${listNames(names)} gives, so the steps after it aren't checked.`
+      : `Cube doesn't know the columns ${listNames(names)} give, so the steps after them aren't checked.`,
 };
 
 /** `$a`, `$a and $b`, `$a, $b and $c` */

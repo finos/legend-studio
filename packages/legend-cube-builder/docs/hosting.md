@@ -244,6 +244,13 @@ return reading.kind === 'flow' ? (
   island stay unchecked. An island's `steps` lists them; `closedMessage` says why SQL the host gave the tree of is
   one box all the same (a query inside an expression, a recursive `with`, a `window` clause). Without a tree, the
   island is the box above. A click on a clause, or the container's button, calls `onShowSql`.
+- **Relation functions:** a call of a function that takes relations and returns one, which Cube has no step of its
+  own for, is one step (`RelationFunction`), its inputs the relations it takes and its other values shown as Pure.
+  For a function in Cube's list (`CUBE_RELATION_FUNCTIONS`, e.g. `union`, `asOfJoin`, a data product's `latest()`)
+  it is named by its label and its columns follow the entry's rule; for any other it is named by the call, dashed,
+  and its columns aren't known. `relationFunctions` lists each, and `describeCubeDefinitionUncheckedFunctions` gives
+  the host's note when the steps after one aren't checked. To add a function, see `RELATION-FUNCTIONS.md` in
+  `docs/wip/legend-cube`.
 - **Materialized views:** a data set whose source is a function declares no columns, and Cube doesn't type a view
   yet. It is drawn by its name too, the steps after it unchecked, but listed apart (`materializedViews`): its
   columns didn't fail to load. `describeCubeDefinitionMaterializedViews` gives the host's note, and the view's

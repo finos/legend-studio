@@ -122,6 +122,23 @@ export const validateConcatSchemas = (
 };
 
 /**
+ * The columns of the rows of two inputs that `validateConcatSchemas` accepts,
+ * put together: the first input's names, each of the type the two share
+ * (`getConcatConvertedType`), nullable when either input's is
+ */
+export const getConcatSchema = (first: Schema, second: Schema): Schema =>
+  new Schema(
+    first.columns.map((column, index) => {
+      const other = second.columns[index] as SchemaColumn;
+      return new SchemaColumn(
+        column.name,
+        getConcatConvertedType(column.type, other.type) ?? column.type,
+        column.nullable || other.nullable,
+      );
+    }),
+  );
+
+/**
  * Gives the rows of its first input, then those of its second, keeping
  * duplicates, in no particular order (spec §7.10, `UNION ALL`). Both must have
  * the same columns, matched by position. The output has the first input's
@@ -178,16 +195,7 @@ export class Concat extends BinaryNode {
       return undefined;
     }
     const [first, second] = inputSchemas as [Schema, Schema];
-    return new Schema(
-      first.columns.map((column, index) => {
-        const other = second.columns[index] as SchemaColumn;
-        return new SchemaColumn(
-          column.name,
-          getConcatConvertedType(column.type, other.type) ?? column.type,
-          column.nullable || other.nullable,
-        );
-      }),
-    );
+    return getConcatSchema(first, second);
   }
 
   describe(): string {

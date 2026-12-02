@@ -52,6 +52,7 @@ import { Partition } from '../../nodes/transforms/Partition.js';
 import { Pivot } from '../../nodes/transforms/Pivot.js';
 import { Rename, type RenameMapping } from '../../nodes/transforms/Rename.js';
 import { Restrict } from '../../nodes/transforms/Restrict.js';
+import { findCubeRelationFunction } from '../../nodes/transforms/RelationFunctions.js';
 import { Slice } from '../../nodes/transforms/Slice.js';
 import {
   type ColumnDirection,
@@ -294,13 +295,23 @@ const RELATION_INPUTS: ReadonlyMap<string, number> = new Map([
 
 /**
  * How many relations a function Cube reads as a step takes first, e.g. 2 for
- * a join; `undefined` for any other (PLAN §11.33: a flow opens
- * user-defined functions through these)
+ * a join: one of Cube's own steps, or a function of Cube's list of relation
+ * functions (`CUBE_RELATION_FUNCTIONS`), which a definition's flow draws as a
+ * step; `undefined` for any other (PLAN §11.33: a flow opens user-defined
+ * functions through these)
  */
 export const getCubeRelationInputCount = (name: string): number | undefined =>
-  RELATION_INPUTS.get(getCubeFunctionName(name));
+  RELATION_INPUTS.get(getCubeFunctionName(name)) ??
+  findCubeRelationFunction(name)?.relationInputs;
 
-/** Whether the IR is a source: an accessor, an SQL island, or the call of a function of the model */
+/** Whether Cube has a step of its own for the function, e.g. `filter`, `join` */
+export const hasCubeStep = (name: string): boolean =>
+  RELATION_INPUTS.has(getCubeFunctionName(name));
+
+/**
+ * Whether the IR is a source: an accessor, an SQL island, or the call of a
+ * function of the model, not one of Cube's list of relation functions
+ */
 export const isCubeLambdaSource = (ir: IR): boolean =>
   ir.k === 'storeAccessor' ||
   ir.k === 'dataProductAccessor' ||
@@ -308,7 +319,7 @@ export const isCubeLambdaSource = (ir: IR): boolean =>
   ir.k === 'sqlAccessor' ||
   (ir.k === 'func' &&
     ir.name.includes('::') &&
-    !RELATION_INPUTS.has(getCubeFunctionName(ir.name)));
+    getCubeRelationInputCount(ir.name) === undefined);
 
 /**
  * Whether what a let binds is rows, a relation, not a value such as a date:
@@ -339,7 +350,7 @@ export const findCubeLambdaSources = (parts: CubeLambdaParts): IR[] => {
     } else if (ir.k === 'func') {
       // a function Cube has no step for reads its first parameter, as the
       // relation functions do, so its error names the function, not a source
-      const inputs = RELATION_INPUTS.get(getCubeFunctionName(ir.name)) ?? 1;
+      const inputs = getCubeRelationInputCount(ir.name) ?? 1;
       ir.params.slice(0, inputs).forEach((input) => visit(input, lets));
     }
   };
@@ -1052,7 +1063,13 @@ class CubeQueryReader {
       const inputs = this.callInputsOf(ir, call).map((input) =>
         this.readRelation(input, lets),
       );
-      return this.add(call.create(this.nextId(call.type)), inputs, ir);
+      // its other values may read the lambda's parameters, by name
+      return this.noteParameterReads(
+        this.add(call.create(this.nextId(call.type)), inputs, ir),
+        ir.k === 'func'
+          ? ir.params.filter((_, index) => !call.inputs.includes(index))
+          : [],
+      );
     }
     if (isCubeLambdaSource(ir)) {
       const source = this.options.bindSource(ir);

@@ -1171,6 +1171,104 @@ describe('DataProductViewer', () => {
       });
     });
 
+    describe('Functions Cube has no step of its own for', () => {
+      const ORDERS = {
+        _type: 'classInstance',
+        type: 'I',
+        value: {
+          metadata: false,
+          path: ['shop::ingest::OrdersIngest', 'ORDERS'],
+        },
+      };
+      const limit = (relation: PlainObject): PlainObject => ({
+        _type: 'func',
+        function: 'limit',
+        parameters: [relation, { _type: 'integer', value: 10 }],
+      });
+      const lambdaOf = (body: PlainObject): PlainObject => ({
+        _type: 'lambda',
+        parameters: [],
+        body: [body],
+      });
+
+      test("draws a function Cube doesn't know as a step, and says the steps after it aren't checked", async () => {
+        const { logEvent } = await setupDefinition(
+          lambdaOf(
+            limit({
+              _type: 'func',
+              function: 'deduplicate',
+              parameters: [ORDERS],
+            }),
+          ),
+        );
+        const definition = await openDefinition();
+        // the data set, the function, then the limit
+        const [, deduplicate] = await findFlowNodes(definition, 3);
+        expect(deduplicate?.textContent).toContain('deduplicate()');
+        expect(
+          within(definition).getByText(
+            "Cube doesn't know the columns deduplicate() gives, so the steps after it aren't checked.",
+          ),
+        ).toBeDefined();
+        expect(logEvent).toHaveBeenCalledWith(
+          DATA_PRODUCT_EVENT.SHOW_ACCESS_POINT_DEFINITION_FLOW,
+          expect.objectContaining({
+            steps: 3,
+            relationFunctions: [],
+            unknownRelationFunctions: ['deduplicate'],
+          }),
+        );
+      });
+
+      test("draws a data product's latest() with its input's columns, the steps after it checked", async () => {
+        const { logEvent } = await setupDefinition(
+          lambdaOf(
+            limit({ _type: 'func', function: 'latest', parameters: [ORDERS] }),
+          ),
+        );
+        const definition = await openDefinition();
+        const [, latest] = await findFlowNodes(definition, 3);
+        expect(latest?.textContent).toContain('Latest');
+        expect(
+          within(definition).queryByText(/Cube doesn't know the columns/u),
+        ).toBeNull();
+        expect(logEvent).toHaveBeenCalledWith(
+          DATA_PRODUCT_EVENT.SHOW_ACCESS_POINT_DEFINITION_FLOW,
+          expect.objectContaining({
+            relationFunctions: ['latest'],
+            unknownRelationFunctions: [],
+          }),
+        );
+      });
+
+      test("draws one of Cube's list by its name, the steps after it checked", async () => {
+        const { logEvent } = await setupDefinition(
+          lambdaOf(
+            limit({
+              _type: 'func',
+              function: 'union',
+              parameters: [ORDERS, ORDERS],
+            }),
+          ),
+        );
+        const definition = await openDefinition();
+        const steps = await findFlowNodes(definition, 4);
+        expect(steps.map((step) => step.textContent)).toContainEqual(
+          expect.stringContaining('Union'),
+        );
+        expect(
+          within(definition).queryByText(/Cube doesn't know the columns/u),
+        ).toBeNull();
+        expect(logEvent).toHaveBeenCalledWith(
+          DATA_PRODUCT_EVENT.SHOW_ACCESS_POINT_DEFINITION_FLOW,
+          expect.objectContaining({
+            relationFunctions: ['union'],
+            unknownRelationFunctions: [],
+          }),
+        );
+      });
+    });
+
     describe('SQL in a definition, #SQL{…}#', () => {
       const SQL =
         "select STATUS, sum(AMOUNT) as total\nfrom i('shop::ingest::OrdersIngest.ORDERS')\ngroup by STATUS";
