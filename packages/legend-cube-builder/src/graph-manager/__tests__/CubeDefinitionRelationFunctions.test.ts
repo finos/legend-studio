@@ -32,9 +32,10 @@ import DEFINITIONS from './CubeAccessPointDefinitions.json' with { type: 'json' 
 
 // A definition that calls a function that takes relations and gives one,
 // which Cube has no step of its own for: of Cube's list, e.g. `->union(…)`,
-// drawn as a step whose columns follow its entry's rule; of any other, e.g.
-// a platform's `->latest()`, drawn as a step whose columns aren't known, the
-// steps after it unchecked. The data is made up.
+// drawn as a step whose columns follow its entry's rule, e.g. a data
+// product's `->latest()`, which keeps its input's; of any other, drawn as a
+// step whose columns aren't known, the steps after it unchecked. The data is
+// made up.
 
 const INGEST_DEFINITION = DEFINITIONS.ingestDefinition;
 
@@ -123,7 +124,11 @@ describe('A function Cube has no step for, and no list entry', () => {
     const flow = asFlow(
       readCubeDefinition(
         lambdaOf(
-          filter(call('latest', dataSet('EOD_POSITIONS')), 'STATUS', 'OPEN'),
+          filter(
+            call('deduplicate', dataSet('EOD_POSITIONS')),
+            'STATUS',
+            'OPEN',
+          ),
         ),
         withIngestDefinition,
       ),
@@ -133,29 +138,29 @@ describe('A function Cube has no step for, and no list entry', () => {
       RelationFunction.TYPE,
       'filter',
     ]);
-    const [, latest, filtered] = flow.steps;
+    const [, deduplicate, filtered] = flow.steps;
     expect(flow.relationFunctions).toEqual([
       {
-        stepId: latest?.id,
-        name: 'latest',
+        stepId: deduplicate?.id,
+        name: 'deduplicate',
         listed: false,
         columnsKnown: false,
       },
     ]);
-    const node = relationFunctionOf(flow, latest?.id ?? '');
-    expect(node.title).toBe('latest()');
+    const node = relationFunctionOf(flow, deduplicate?.id ?? '');
+    expect(node.title).toBe('deduplicate()');
     expect(node.definition).toBeUndefined();
-    expect(columnsOf(flow, latest?.id ?? '')).toBeUndefined();
+    expect(columnsOf(flow, deduplicate?.id ?? '')).toBeUndefined();
     expect(flow.uncheckedStepIds).toEqual([filtered?.id]);
     expect(describeCubeDefinitionUncheckedFunctions(flow)).toBe(
-      "Cube doesn't know the columns latest() gives, so the steps after it aren't checked.",
+      "Cube doesn't know the columns deduplicate() gives, so the steps after it aren't checked.",
     );
   });
 
   test('at the end of the definition, gives its rows, with no note', () => {
     const flow = asFlow(
       readCubeDefinition(
-        lambdaOf(call('latest', dataSet('EOD_POSITIONS'))),
+        lambdaOf(call('deduplicate', dataSet('EOD_POSITIONS'))),
         withIngestDefinition,
       ),
     );
@@ -182,7 +187,9 @@ describe('A function Cube has no step for, and no list entry', () => {
 
   test('is still refused when what it takes first is no rows, e.g. a date', () => {
     const reading = readCubeDefinition(
-      lambdaOf(call('latest', { _type: 'strictDate', value: '2026-01-31' })),
+      lambdaOf(
+        call('deduplicate', { _type: 'strictDate', value: '2026-01-31' }),
+      ),
       withIngestDefinition,
     );
     expect(reading.kind).toBe('refused');
@@ -243,6 +250,58 @@ describe("A function of Cube's list", () => {
     const node = relationFunctionOf(flow, flow.outputStepId);
     expect(node.title).toBe('Except');
     expect(flow.relationFunctions[0]?.listed).toBe(true);
+  });
+
+  test("a data product's latest() keeps its input's columns and types, so the steps after it are checked", () => {
+    const flow = asFlow(
+      readCubeDefinition(
+        lambdaOf(
+          filter(
+            call('latest', select(dataSet('EOD_POSITIONS'), ...COLUMNS)),
+            'INSTRUMENT_ID',
+            'XYZ',
+          ),
+        ),
+        withIngestDefinition,
+      ),
+    );
+    expect(stepTypes(flow)).toEqual([
+      'ingestDataset',
+      'restrict',
+      RelationFunction.TYPE,
+      'filter',
+    ]);
+    const [, restricted, latest, filtered] = flow.steps;
+    const node = relationFunctionOf(flow, latest?.id ?? '');
+    expect(node.title).toBe('Latest');
+    expect(flow.relationFunctions).toEqual([
+      { stepId: latest?.id, name: 'latest', listed: true, columnsKnown: true },
+    ]);
+    expect(columnsOf(flow, latest?.id ?? '')).toEqual(
+      columnsOf(flow, restricted?.id ?? ''),
+    );
+    expect(columnsOf(flow, latest?.id ?? '')).toHaveLength(COLUMNS.length);
+    expect(columnsOf(flow, filtered?.id ?? '')).toEqual(
+      columnsOf(flow, latest?.id ?? ''),
+    );
+    expect(flow.uncheckedStepIds).toEqual([]);
+    expect(describeCubeDefinitionUncheckedFunctions(flow)).toBeUndefined();
+  });
+
+  test('latest() is found by its path too, and not taken for a source', () => {
+    const flow = asFlow(
+      readCubeDefinition(
+        lambdaOf(
+          call(
+            'meta::external::catalog::dataProduct::transformation::latest',
+            dataSet('EOD_POSITIONS'),
+          ),
+        ),
+        withIngestDefinition,
+      ),
+    );
+    expect(stepTypes(flow)).toEqual(['ingestDataset', RelationFunction.TYPE]);
+    expect(relationFunctionOf(flow, flow.outputStepId).title).toBe('Latest');
   });
 
   test('the data sets of each relation it takes are found, to load their definitions', () => {

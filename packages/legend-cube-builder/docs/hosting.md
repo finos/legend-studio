@@ -246,8 +246,8 @@ return reading.kind === 'flow' ? (
   island is the box above. A click on a clause, or the container's button, calls `onShowSql`.
 - **Relation functions:** a call of a function that takes relations and returns one, which Cube has no step of its
   own for, is one step (`RelationFunction`), its inputs the relations it takes and its other values shown as Pure.
-  For a function in Cube's list (`CUBE_RELATION_FUNCTIONS`, e.g. `union`, `asOfJoin`) it is named by its label and
-  its columns follow the entry's rule; for any other, e.g. a platform's `latest()`, it is named by the call, dashed,
+  For a function in Cube's list (`CUBE_RELATION_FUNCTIONS`, e.g. `union`, `asOfJoin`, a data product's `latest()`)
+  it is named by its label and its columns follow the entry's rule; for any other it is named by the call, dashed,
   and its columns aren't known. `relationFunctions` lists each, and `describeCubeDefinitionUncheckedFunctions` gives
   the host's note when the steps after one aren't checked. To add a function, see `RELATION-FUNCTIONS.md` in
   `docs/wip/legend-cube`.

@@ -47,7 +47,7 @@ export const CUBE_DEFINITION_FLOW_MESSAGE = {
   /**
    * The note over a flow whose relation functions Cube doesn't know the
    * columns of have steps after them, by their names on their steps, e.g.
-   * `latest()` or "Project"
+   * `deduplicate()` or "Project"
    */
   RELATION_FUNCTIONS_UNCHECKED: (names: readonly string[]): string =>
     names.length === 1

@@ -1,7 +1,7 @@
 # Relation functions in the definition flow
 
 A definition can call a function that takes relations and returns one, such as `->union(…)` from the engine's
-relation library or a platform's own `->latest()`, which Cube has no step of its own for. Before this change,
+relation library or a data product's `->latest()`, which Cube has no step of its own for. Before this change,
 one such call made Cube refuse the whole definition, and the viewer showed its Pure instead of the flow. Now the
 call is drawn as one step, the **relation function** step (`RelationFunction` in `@finos/legend-cube`).
 
@@ -9,20 +9,20 @@ PLAN §11.35 has the history. This page explains how it works and how to add a f
 
 ## How a call is drawn
 
-| The function is…                                 | Its step is named…   | Its columns                        | The steps after it |
-| ------------------------------------------------ | -------------------- | ---------------------------------- | ------------------ |
-| in Cube's list, with a column rule               | its label: "Union"   | as the rule says, from its inputs' | checked            |
-| in Cube's list, its rule `UNKNOWN`               | its label: "Project" | not known                          | not checked        |
-| not in the list, and its first value is rows     | the call: `latest()` | not known                          | not checked        |
-| not in the list, and its first value isn't rows  | (refused, as before) |                                    |                    |
-| one of Cube's own steps (`filter`, `join`…)      | Cube's step          | Cube's                             | checked            |
-| a user-defined function (a path not in the list) | opened, or one box   | see USER-FUNCTIONS.md              |                    |
+| The function is…                                 | Its step is named…        | Its columns                        | The steps after it |
+| ------------------------------------------------ | ------------------------- | ---------------------------------- | ------------------ |
+| in Cube's list, with a column rule               | its label: "Latest"       | as the rule says, from its inputs' | checked            |
+| in Cube's list, its rule `UNKNOWN`               | its label: "Project"      | not known                          | not checked        |
+| not in the list, and its first value is rows     | the call: `deduplicate()` | not known                          | not checked        |
+| not in the list, and its first value isn't rows  | (refused, as before)      |                                    |                    |
+| one of Cube's own steps (`filter`, `join`…)      | Cube's step               | Cube's                             | checked            |
+| a user-defined function (a path not in the list) | opened, or one box        | see USER-FUNCTIONS.md              |                    |
 
 - **Inputs:** the step's inputs are the relations the call takes: as many as the entry says, or the first value
   for a function not in the list. Its other values are kept as Pure prints them and shown under its name, e.g. an
   as-of join's condition.
 - **Unknown columns:** when Cube doesn't know a step's columns, the host shows a note: "Cube doesn't know the
-  columns latest() gives, so the steps after it aren't checked."
+  columns deduplicate() gives, so the steps after it aren't checked."
 - **Telemetry:** the data product viewer's definition-flow event records `relationFunctions`, the listed functions
   a flow calls, and `unknownRelationFunctions`, those it doesn't know.
 - **Where:** only the read-only definition flows draw these steps (Studio's ingest editor, the data product
@@ -32,21 +32,23 @@ PLAN §11.35 has the history. This page explains how it works and how to add a f
 ## Adding a function
 
 Every function is one entry in `packages/legend-cube/src/nodes/transforms/RelationFunctions.ts`. For example, a
-platform function that keeps the latest batch of rows and keeps its input's columns:
+data product's `latest()`, which keeps only some rows, so its columns and their types are its input's:
 
 ```ts
 {
-  path: 'platform::functions::latest',
+  path: `${DATA_PRODUCT_TRANSFORMATION}::latest`,
   label: 'Latest',
-  description: 'The rows of the latest batch only.',
+  description: 'Only the latest rows of its input, with the same columns and types.',
   relationInputs: 1,
   columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
   icon: 'filter',
 },
 ```
 
-1. **Add the entry.** Engine functions go in `ENGINE_RELATION_FUNCTIONS`. For a platform's own functions, start
-   a list beside it, e.g. `PLATFORM_RELATION_FUNCTIONS`, and add it to `CUBE_RELATION_FUNCTIONS`.
+1. **Add the entry** to the list of its package: `ENGINE_RELATION_FUNCTIONS` for
+   `meta::pure::functions::relation`, `DATA_PRODUCT_RELATION_FUNCTIONS` for
+   `meta::external::catalog::dataProduct::transformation`. For another package, start a list beside them and add it
+   to `CUBE_RELATION_FUNCTIONS`.
    - `path`: the function's full path, as its package declares it. A call is matched by this path, or by the
      function's name alone when the query writes it so (`->latest()`), so the name alone must be unique in the list.
    - `relationInputs`: how many of its first parameters are relations, 1 or 2.
@@ -70,7 +72,7 @@ platform function that keeps the latest batch of rows and keeps its input's colu
 
 | Rule (`CubeRelationFunctionColumns`) | Inputs | Its columns                                                                                                    | Engine example      |
 | ------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `SAME_AS_INPUT`                      | 1      | its input's, as they are                                                                                       | (a filter-like one) |
+| `SAME_AS_INPUT`                      | 1      | its input's, as they are, with their types                                                                     | (a filter-like one) |
 | `SAME_AS_FIRST`                      | 2      | both must have the same columns in the same order (Concat's check); the first's names, nullable when either is | `union`, `except`   |
 | `LEFT_JOIN`                          | 2      | the first's, then the second's, which must have names of their own; the second's nullable                      | `asOfJoin`          |
 | `UNKNOWN`                            | 1 or 2 | not known: the steps after it aren't checked                                                                   | `project`           |
@@ -93,6 +95,12 @@ a relation and returns one, and Cube has no step for:
 
 Not listed, so drawn with no columns known: `recurse` (a Pure function, its value a function of a relation), the
 data quality helpers (`rowsWithEmptyColumn`…) and the quant scenario functions (`gapAnalysis`…).
+
+## The platform's functions in the list
+
+| Function                                                       | Inputs | Rule            |
+| -------------------------------------------------------------- | ------ | --------------- |
+| `meta::external::catalog::dataProduct::transformation::latest` | 1      | `SAME_AS_INPUT` |
 
 ## Later
 

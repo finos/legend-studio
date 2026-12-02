@@ -1775,14 +1775,14 @@ describe('The Definition tab of a definition whose views call user-defined funct
 describe('The Definition tab of a definition with a view calling a function Cube has no step for', () => {
   test(
     integrationTest(
-      "Draws the function as a step, then the view's filter, and says the filter isn't checked",
+      "Draws a data product's latest() as a step with its input's columns, then the view's filter, checked",
     ),
     async () => {
       const source = SIGNED_OFF_BY_SQL_VIEW.source as PlainObject;
       const lambda = source.function as PlainObject;
       const [filter] = lambda.body as PlainObject[];
       const [, condition] = (filter as PlainObject).parameters as PlainObject[];
-      // `#I{…EOD_POSITIONS}#->latest()->filter(…)`, a platform's function
+      // `#I{…EOD_POSITIONS}#->latest()->filter(…)`, a data product's platform function
       const view = {
         ...SIGNED_OFF_BY_SQL_VIEW,
         name: 'LATEST_SIGNED_OFF',
@@ -1820,14 +1820,12 @@ describe('The Definition tab of a definition with a view calling a function Cube
       const steps = await findFlowNodes(panel, 3);
       expect(steps.map((step) => step.textContent)).toEqual([
         expect.stringContaining('EOD_POSITIONS'),
-        'latest()',
+        expect.stringContaining('Latest'),
         expect.stringContaining('Filter'),
       ]);
       expect(
-        within(panel).getByText(
-          "Cube doesn't know the columns latest() gives, so the steps after it aren't checked.",
-        ),
-      ).toBeDefined();
+        within(panel).queryByText(/Cube doesn't know the columns/u),
+      ).toBeNull();
       await waitFor(() =>
         expect(getViewRows(editorGroup)).toContain(
           'LATEST_SIGNED_OFF | 3 steps',

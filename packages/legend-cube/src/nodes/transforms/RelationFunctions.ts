@@ -25,7 +25,8 @@ import {
 // step named by its label, its columns following its entry's rule. A call of
 // any other such function is drawn too, as a step whose columns aren't known.
 //
-// To add a function, add its entry below (see
+// To add a function, add its entry to the list of its package below, or
+// start one beside them for a new package (see
 // docs/wip/legend-cube/RELATION-FUNCTIONS.md):
 //   - `path`: its path, as its package declares it;
 //   - `relationInputs`: how many of its first parameters are relations, 1 or 2;
@@ -114,9 +115,30 @@ const ENGINE_RELATION_FUNCTIONS: readonly CubeRelationFunction[] = [
   },
 ];
 
+const DATA_PRODUCT_TRANSFORMATION =
+  'meta::external::catalog::dataProduct::transformation';
+
+/**
+ * The platform's functions for a data product's definitions, which its plan
+ * generation knows; they aren't in the open-source engine, so the engine test
+ * doesn't check them
+ */
+const DATA_PRODUCT_RELATION_FUNCTIONS: readonly CubeRelationFunction[] = [
+  {
+    path: `${DATA_PRODUCT_TRANSFORMATION}::latest`,
+    label: 'Latest',
+    description:
+      'Only the latest rows of its input, with the same columns and types.',
+    relationInputs: 1,
+    columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
+    icon: 'filter',
+  },
+];
+
 /** The relation functions Cube knows, beside its own steps: see the top of this file to add one */
 export const CUBE_RELATION_FUNCTIONS: readonly CubeRelationFunction[] = [
   ...ENGINE_RELATION_FUNCTIONS,
+  ...DATA_PRODUCT_RELATION_FUNCTIONS,
 ];
 
 const byPath = new Map(

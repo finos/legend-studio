@@ -1191,19 +1191,23 @@ describe('DataProductViewer', () => {
         body: [body],
       });
 
-      test("draws a platform's function as a step, and says the steps after it aren't checked", async () => {
+      test("draws a function Cube doesn't know as a step, and says the steps after it aren't checked", async () => {
         const { logEvent } = await setupDefinition(
           lambdaOf(
-            limit({ _type: 'func', function: 'latest', parameters: [ORDERS] }),
+            limit({
+              _type: 'func',
+              function: 'deduplicate',
+              parameters: [ORDERS],
+            }),
           ),
         );
         const definition = await openDefinition();
         // the data set, the function, then the limit
-        const [, latest] = await findFlowNodes(definition, 3);
-        expect(latest?.textContent).toContain('latest()');
+        const [, deduplicate] = await findFlowNodes(definition, 3);
+        expect(deduplicate?.textContent).toContain('deduplicate()');
         expect(
           within(definition).getByText(
-            "Cube doesn't know the columns latest() gives, so the steps after it aren't checked.",
+            "Cube doesn't know the columns deduplicate() gives, so the steps after it aren't checked.",
           ),
         ).toBeDefined();
         expect(logEvent).toHaveBeenCalledWith(
@@ -1211,7 +1215,28 @@ describe('DataProductViewer', () => {
           expect.objectContaining({
             steps: 3,
             relationFunctions: [],
-            unknownRelationFunctions: ['latest'],
+            unknownRelationFunctions: ['deduplicate'],
+          }),
+        );
+      });
+
+      test("draws a data product's latest() with its input's columns, the steps after it checked", async () => {
+        const { logEvent } = await setupDefinition(
+          lambdaOf(
+            limit({ _type: 'func', function: 'latest', parameters: [ORDERS] }),
+          ),
+        );
+        const definition = await openDefinition();
+        const [, latest] = await findFlowNodes(definition, 3);
+        expect(latest?.textContent).toContain('Latest');
+        expect(
+          within(definition).queryByText(/Cube doesn't know the columns/u),
+        ).toBeNull();
+        expect(logEvent).toHaveBeenCalledWith(
+          DATA_PRODUCT_EVENT.SHOW_ACCESS_POINT_DEFINITION_FLOW,
+          expect.objectContaining({
+            relationFunctions: ['latest'],
+            unknownRelationFunctions: [],
           }),
         );
       });

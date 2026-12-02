@@ -6219,13 +6219,15 @@ function, is `RELATION-FUNCTIONS.md`.
 
 - One step type, `RelationFunction`, and a list of entries, `CUBE_RELATION_FUNCTIONS`: an entry names the function,
   its relation inputs, its label and icon, and one of four column rules (`CubeRelationFunctionColumns`). The engine's
-  eight are listed; their rules are checked against the engine.
+  eight are listed; their rules are checked against the engine. A data product's
+  `meta::external::catalog::dataProduct::transformation::latest` is listed too, keeping its input's columns and
+  types (`SAME_AS_INPUT`; user, 2026-12-01), so the steps after it are checked.
 - The definition reader draws a listed call as its step, and any other whose first value is rows as a step whose
   columns aren't known. A user-defined function is still opened or drawn as one box.
 - Hosts show a note when the steps after such a step aren't checked; the viewer's telemetry names the functions.
 - Cube's editor and Import Pure still refuse these calls.
 
-**Next:** the platform's functions, as entries (the user's PR); the editor's step; columns from the engine for a
+**Next:** the platform's other functions, as entries (the user's PR); the editor's step; columns from the engine for a
 function Cube doesn't know, with SQ2.
 
 ## 12. G. Risks and open questions

@@ -114,13 +114,23 @@ describe("Cube's list of relation functions", () => {
     expect(union?.path).toBe('meta::pure::functions::relation::union');
     expect(findCubeRelationFunction(union?.path ?? '')).toBe(union);
     expect(findCubeRelationFunction('my::pkg::union')).toBeUndefined();
-    expect(findCubeRelationFunction('latest')).toBeUndefined();
+    expect(findCubeRelationFunction('deduplicate')).toBeUndefined();
+  });
+
+  test("finds a data product's platform function, latest(), which keeps its input's columns", () => {
+    const latest = findCubeRelationFunction('latest');
+    expect(latest?.path).toBe(
+      'meta::external::catalog::dataProduct::transformation::latest',
+    );
+    expect(findCubeRelationFunction(latest?.path ?? '')).toBe(latest);
+    expect(latest?.columns).toBe(CubeRelationFunctionColumns.SAME_AS_INPUT);
+    expect(getCubeRelationInputCount('latest')).toBe(1);
   });
 
   test("counts a listed function's relations, and doesn't take a call of one by its path for a source", () => {
     expect(getCubeRelationInputCount('union')).toBe(2);
     expect(getCubeRelationInputCount('project')).toBe(1);
-    expect(getCubeRelationInputCount('latest')).toBeUndefined();
+    expect(getCubeRelationInputCount('deduplicate')).toBeUndefined();
     expect(getCubeRelationInputCount('filter')).toBe(1);
     const rows = ingestAccessor(['test::Ingest', 'TRADES']);
     expect(
@@ -134,9 +144,9 @@ describe("Cube's list of relation functions", () => {
 
 describe('A relation function step', () => {
   test("of a function Cube doesn't know: one input, no columns, named after the call", () => {
-    const step = stepOf(undefined, 'platform::functions::latest');
+    const step = stepOf(undefined, 'test::fns::deduplicate');
     expect(step.ports).toHaveLength(1);
-    expect(step.title).toBe('latest()');
+    expect(step.title).toBe('deduplicate()');
     expect(step.validate([TRADES])).toBe(false);
     expect(step.schematize([TRADES])).toBeUndefined();
     expect(step.outputOrder([[]])).toBeUndefined();
