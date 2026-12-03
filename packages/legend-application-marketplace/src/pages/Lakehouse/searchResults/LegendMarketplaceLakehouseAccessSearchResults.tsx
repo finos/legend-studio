@@ -265,10 +265,15 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
                   products={searchResultsStore.filterSortProducts}
                   onProductCardClick={handleProductCardClick}
                   canShowAll={
-                    searchResultsStore.isOnLastPage &&
                     !searchResultsStore.showAllProducts &&
-                    searchResultsStore.hasFilteredDataProducts
+                    // with no results there is nothing to be "on the last page" of,
+                    // and the backend may not report filtered products, so offer
+                    // "show all" regardless
+                    (searchResultsStore.totalItems === 0 ||
+                      (searchResultsStore.isOnLastPage &&
+                        searchResultsStore.hasFilteredDataProducts))
                   }
+                  isShowingAll={searchResultsStore.showAllProducts}
                   onShowAllProducts={handleShowAllProducts}
                   itemsPerPage={searchResultsStore.itemsPerPage}
                   page={searchResultsStore.page}

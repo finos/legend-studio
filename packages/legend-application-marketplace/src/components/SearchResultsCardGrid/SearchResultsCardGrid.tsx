@@ -43,6 +43,8 @@ export const SearchResultsCardGrid: React.FC<{
   products: ProductCardState[] | undefined;
   onProductCardClick: (productCardState: ProductCardState) => void;
   canShowAll: boolean;
+  /** Whether "show all" is on, i.e. the results include the products it adds back. */
+  isShowingAll: boolean;
   onShowAllProducts: () => void;
   itemsPerPage: number;
   page: number;
@@ -61,6 +63,7 @@ export const SearchResultsCardGrid: React.FC<{
     products,
     onProductCardClick,
     canShowAll,
+    isShowingAll,
     onShowAllProducts,
     itemsPerPage,
     page,
@@ -68,6 +71,39 @@ export const SearchResultsCardGrid: React.FC<{
     onItemsPerPageChange,
     productIds,
   }) => {
+    // With "show all" on, the products it adds back are the ones below the hygiene
+    // threshold, which the search would otherwise have left out.
+    const isRevealed = (productCardState: ProductCardState): boolean =>
+      isShowingAll && !productCardState.meetsHygieneThreshold;
+
+    const showAllPrompt = canShowAll && (
+      <div className="marketplace-lakehouse-search-results__show-all-container">
+        <div className="marketplace-lakehouse-search-results__show-all-text-row">
+          <Typography
+            variant="body1"
+            className="marketplace-lakehouse-search-results__show-all-text"
+          >
+            Can&apos;t find what you&apos;re looking for?
+          </Typography>
+          <Tooltip
+            title="Data products might be automatically filtered out if they are identified as duplicates (e.g. QA, UAT, DEV)"
+            placement="top"
+            arrow={true}
+          >
+            <span className="marketplace-lakehouse-search-results__show-all-info-icon">
+              <InfoCircleIcon />
+            </span>
+          </Tooltip>
+        </div>
+        <button
+          className="marketplace-lakehouse-search-results__show-all-btn"
+          onClick={onShowAllProducts}
+        >
+          Show all data products
+        </button>
+      </div>
+    );
+
     if (isLoading) {
       return (
         <div className="marketplace-lakehouse-search-results__loading-container">
@@ -96,6 +132,7 @@ export const SearchResultsCardGrid: React.FC<{
             We couldn&apos;t find any data products matching your search. Try
             adjusting your search terms or clearing filters.
           </Typography>
+          {showAllPrompt}
         </div>
       );
     }
@@ -115,6 +152,7 @@ export const SearchResultsCardGrid: React.FC<{
                   moreInfoPreview="small"
                   onClick={() => onProductCardClick(productCardState)}
                   productIds={productIds}
+                  isRevealed={isRevealed(productCardState)}
                 />
               </Grid>
             ))}
@@ -128,37 +166,12 @@ export const SearchResultsCardGrid: React.FC<{
                 productCardState={productCardState}
                 onClick={onProductCardClick}
                 productIds={productIds}
+                isRevealed={isRevealed(productCardState)}
               />
             ))}
           </div>
         )}
-        {canShowAll && (
-          <div className="marketplace-lakehouse-search-results__show-all-container">
-            <div className="marketplace-lakehouse-search-results__show-all-text-row">
-              <Typography
-                variant="body1"
-                className="marketplace-lakehouse-search-results__show-all-text"
-              >
-                Can&apos;t find what you&apos;re looking for?
-              </Typography>
-              <Tooltip
-                title="Data products might be automatically filtered out if they are identified as duplicates (e.g. QA, UAT, DEV)"
-                placement="top"
-                arrow={true}
-              >
-                <span className="marketplace-lakehouse-search-results__show-all-info-icon">
-                  <InfoCircleIcon />
-                </span>
-              </Tooltip>
-            </div>
-            <button
-              className="marketplace-lakehouse-search-results__show-all-btn"
-              onClick={onShowAllProducts}
-            >
-              Show all data products
-            </button>
-          </div>
-        )}
+        {showAllPrompt}
         <PaginationControls
           totalItems={totalItems}
           itemsPerPage={itemsPerPage}

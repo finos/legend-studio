@@ -438,6 +438,10 @@
     color: var(--color-dark-grey-400);
   }
 
+  &--revealed {
+    box-shadow: inset 0.4rem 0 0 var(--marketplace-revealed-ring);
+  }
+
   &--exact-match {
     box-shadow: inset 0.4rem 0 0 var(--marketplace-exact-match-ring);
   }
