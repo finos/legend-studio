@@ -1,5 +1,11 @@
 # @finos/legend-cube-builder
 
+## 0.0.23
+
+### Patch Changes
+
+- [#5985](https://github.com/finos/legend-studio/pull/5985) [`11ce034`](https://github.com/finos/legend-studio/commit/11ce034fff5e52e7bd84947c516fb5587ab77f6f) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow draws a call of a function that takes relations and returns one, which Cube has no step of its own for, as one step instead of refusing the definition: named and typed by Cube's list of relation functions, or named by the call, its columns not known.
+
 ## 0.0.22
 
 ## 0.0.21

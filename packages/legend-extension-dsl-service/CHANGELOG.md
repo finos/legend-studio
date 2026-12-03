@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-service
 
+## 1.0.540
+
 ## 1.0.539
 
 ## 1.0.538

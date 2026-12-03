@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-persistence
 
+## 5.0.530
+
 ## 5.0.529
 
 ## 5.0.528

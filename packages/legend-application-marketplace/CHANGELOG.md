@@ -1,5 +1,7 @@
 # @finos/legend-application-marketplace
 
+## 0.5.26
+
 ## 0.5.25
 
 ### Patch Changes
