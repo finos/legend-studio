@@ -1,5 +1,11 @@
 # @finos/legend-cube
 
+## 0.0.15
+
+### Patch Changes
+
+- [#5985](https://github.com/finos/legend-studio/pull/5985) [`11ce034`](https://github.com/finos/legend-studio/commit/11ce034fff5e52e7bd84947c516fb5587ab77f6f) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Add the relation function step, `RelationFunction`, and Cube's list of relation functions, `CUBE_RELATION_FUNCTIONS`, with the engine's `union`, `unionAll`, `intersect`, `intersectAll`, `except`, `exceptAll`, `asOfJoin` and `project`, and a data product's `latest()`, which keeps its input's columns: a call of a listed function is no longer taken for a source.
+
 ## 0.0.14
 
 ### Patch Changes

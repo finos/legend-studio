@@ -1,5 +1,11 @@
 # @finos/legend-extension-dsl-data-product
 
+## 0.2.19
+
+### Patch Changes
+
+- [#5985](https://github.com/finos/legend-studio/pull/5985) [`11ce034`](https://github.com/finos/legend-studio/commit/11ce034fff5e52e7bd84947c516fb5587ab77f6f) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - The access point definition flow says when the steps after a function Cube doesn't know the columns of aren't checked, and its telemetry names the relation functions a definition calls.
+
 ## 0.2.18
 
 ### Patch Changes

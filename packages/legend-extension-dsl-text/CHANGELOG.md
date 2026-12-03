@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-text
 
+## 6.0.529
+
 ## 6.0.528
 
 ## 6.0.527

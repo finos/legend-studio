@@ -1,5 +1,13 @@
 # @finos/legend-application-studio
 
+## 28.22.15
+
+### Patch Changes
+
+- [#5985](https://github.com/finos/legend-studio/pull/5985) [`11ce034`](https://github.com/finos/legend-studio/commit/11ce034fff5e52e7bd84947c516fb5587ab77f6f) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - The ingest editor's view flows say when the steps after a function Cube doesn't know the columns of aren't checked.
+
+- [#5996](https://github.com/finos/legend-studio/pull/5996) [`cf2af6e`](https://github.com/finos/legend-studio/commit/cf2af6ed6faa817462fc436fd65e1a2da99c5dbc) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Local mode: where plugins provide several local engines, the Dev Tool panel chooses among them for this browser (`engine.local.engine` stays the default). A local engine can skip the WebAssembly GC check (`requiresWebAssemblyGC: false`) and show its own fields in the Dev Tool panel (`renderDevToolSettings`), e.g. for a credential; their `retry()` returns the session to local mode.
+
 ## 28.22.14
 
 ### Patch Changes
