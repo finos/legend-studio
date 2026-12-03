@@ -37,7 +37,10 @@ export { type LegendStudioApplicationStore } from './stores/LegendStudioBaseStor
 
 // stores
 export * from './stores/LegendStudioApplicationPlugin.js';
-export type { LegendStudioLocalEngine } from './stores/local-engine/LegendStudioLocalEngine.js';
+export type {
+  LegendStudioLocalEngine,
+  LegendStudioLocalEngineDevToolContext,
+} from './stores/local-engine/LegendStudioLocalEngine.js';
 export {
   LegendStudioLocalEngineRouter,
   type LegendStudioLocalEngineRouterOptions,

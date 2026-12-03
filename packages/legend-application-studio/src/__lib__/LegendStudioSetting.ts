@@ -23,6 +23,11 @@ export enum LEGEND_STUDIO_SETTING_KEY {
    * Turns local mode off in this browser, where the deployment has it on
    */
   ENGINE_LOCAL_ENGINE_OFF = 'engine.localEngineOff',
+  /**
+   * The local engine chosen in this browser, where plugins provide several;
+   * empty for the deployment's
+   */
+  ENGINE_LOCAL_ENGINE = 'engine.localEngine',
 }
 
 export const LEGEND_STUDIO_SETTING_CONFIG: SettingConfigurationData = {
@@ -34,5 +39,8 @@ export const LEGEND_STUDIO_SETTING_CONFIG: SettingConfigurationData = {
   },
   [LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE_OFF]: {
     defaultValue: false,
+  },
+  [LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE]: {
+    defaultValue: '',
   },
 };

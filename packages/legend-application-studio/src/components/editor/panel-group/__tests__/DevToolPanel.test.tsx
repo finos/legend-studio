@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-import { expect, jest, test } from '@jest/globals';
+import { beforeEach, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { ApplicationStore } from '@finos/legend-application';
+import { guaranteeNonNullable } from '@finos/legend-shared';
 import { integrationTest } from '@finos/legend-shared/test';
 import {
   TEST__provideMockedEditorStore,
@@ -30,20 +31,30 @@ import type { LegendStudioLocalEngine } from '../../../../stores/local-engine/Le
 import { LEGEND_STUDIO_SETTING_KEY } from '../../../../__lib__/LegendStudioSetting.js';
 import type { EditorStore } from '../../../../stores/editor/EditorStore.js';
 
+const PARSE_ROUTE = 'grammar/grammarToJson/model';
+
+const createStandInEngine = (
+  key: string,
+  label: string,
+  renderDevToolSettings?: LegendStudioLocalEngine['renderDevToolSettings'],
+): LegendStudioLocalEngine => ({
+  key,
+  label,
+  supportedRoutes: [PARSE_ROUTE],
+  answer: () => Promise.resolve({ status: 200, body: '{}' }),
+  ...(renderDevToolSettings ? { renderDevToolSettings } : {}),
+});
+
 class TEST__LocalEnginePlugin extends LegendStudioApplicationPlugin {
-  constructor() {
+  readonly engines: LegendStudioLocalEngine[];
+
+  constructor(engines: LegendStudioLocalEngine[]) {
     super('test-local-engine-plugin', '0.0.0');
+    this.engines = engines;
   }
 
   override getExtraLocalEngines(): LegendStudioLocalEngine[] {
-    return [
-      {
-        key: 'stand-in',
-        label: 'Stand-in engine',
-        supportedRoutes: ['grammar/grammarToJson/model'],
-        answer: () => Promise.resolve({ status: 200, body: '{}' }),
-      },
-    ];
+    return this.engines;
   }
 }
 
@@ -53,12 +64,20 @@ let initializeSpy:
     >
   | undefined;
 
+beforeEach(() => {
+  // NOTE: the local engine switches are remembered in this browser
+  localStorage.clear();
+});
+
 const openDeveloperTools = async (
   backendOverrides: { enabled?: boolean } | undefined,
-  localEngine?: { mode: string; routes: string[] } | undefined,
+  localEngine?: { mode: string; routes: string[]; engine?: string } | undefined,
+  engines: LegendStudioLocalEngine[] = [
+    createStandInEngine('stand-in', 'Stand-in engine'),
+  ],
 ): Promise<EditorStore> => {
   const pluginManager = LegendStudioPluginManager.create();
-  pluginManager.usePlugins([new TEST__LocalEnginePlugin()]).install();
+  pluginManager.usePlugins([new TEST__LocalEnginePlugin(engines)]).install();
   const MOCK__editorStore = TEST__provideMockedEditorStore({
     pluginManager,
     applicationStore: new ApplicationStore(
@@ -162,5 +181,123 @@ test(
   async () => {
     await openDeveloperTools(undefined);
     expect(screen.queryByText('Local engine: off for this browser')).toBeNull();
+  },
+);
+
+const LOCAL_ON_FIRST = {
+  mode: 'on',
+  routes: [PARSE_ROUTE],
+  engine: 'first',
+};
+
+const getLocalEngineSection = (): HTMLElement =>
+  guaranteeNonNullable(
+    screen
+      .getByText('Local engine', { selector: 'div' })
+      .closest<HTMLElement>('.panel__content__form__section'),
+  );
+
+const chooseLocalEngine = (label: string): void => {
+  fireEvent.keyDown(
+    within(getLocalEngineSection()).getByRole('combobox', {
+      name: 'Local engine',
+    }),
+    { key: 'ArrowDown' },
+  );
+  fireEvent.click(screen.getByRole('option', { name: label }));
+};
+
+test(
+  integrationTest(
+    'Developer Tools chooses among several local engines, or turns local mode off',
+  ),
+  async () => {
+    const editorStore = await openDeveloperTools(undefined, LOCAL_ON_FIRST, [
+      createStandInEngine('first', 'First engine'),
+      createStandInEngine('second', 'Second engine'),
+    ]);
+    const router = guaranteeNonNullable(editorStore.localEngineRouter);
+    expect(screen.queryByText('Local engine: off for this browser')).toBeNull();
+    expect(
+      within(getLocalEngineSection()).getByText(
+        /First engine answers grammar\/grammarToJson\/model/,
+      ),
+    ).not.toBeNull();
+
+    fireEvent.keyDown(
+      within(getLocalEngineSection()).getByRole('combobox', {
+        name: 'Local engine',
+      }),
+      { key: 'ArrowDown' },
+    );
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['First engine', 'Second engine', 'Off: engine server']);
+    fireEvent.click(screen.getByRole('option', { name: 'Second engine' }));
+    expect(router.engine.key).toBe('second');
+    expect(
+      within(getLocalEngineSection()).getByText(
+        /Second engine answers grammar\/grammarToJson\/model/,
+      ),
+    ).not.toBeNull();
+
+    chooseLocalEngine('Off: engine server');
+    expect(router.isTurnedOffInThisBrowser).toBe(true);
+    expect(
+      editorStore.applicationStore.settingService.getBooleanValue(
+        LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE_OFF,
+      ),
+    ).toBe(true);
+    expect(
+      within(getLocalEngineSection()).getByText(/Local mode is off/),
+    ).not.toBeNull();
+  },
+);
+
+test(
+  integrationTest(
+    "Developer Tools shows the chosen engine's settings, which can return the session to local mode",
+  ),
+  async () => {
+    const editorStore = await openDeveloperTools(undefined, LOCAL_ON_FIRST, [
+      createStandInEngine('first', 'First engine'),
+      createStandInEngine('second', 'Second engine', ({ retry }) => (
+        <button onClick={retry}>Retry the second engine</button>
+      )),
+    ]);
+    const router = guaranteeNonNullable(editorStore.localEngineRouter);
+    expect(screen.queryByText('Retry the second engine')).toBeNull();
+
+    chooseLocalEngine('Second engine');
+    act(() => router.leaveLocalMode());
+    fireEvent.click(screen.getByText('Retry the second engine'));
+    expect(router.hasLeftLocalMode).toBe(false);
+
+    chooseLocalEngine('Off: engine server');
+    expect(screen.queryByText('Retry the second engine')).toBeNull();
+    chooseLocalEngine('First engine');
+    expect(screen.queryByText('Retry the second engine')).toBeNull();
+  },
+);
+
+test(
+  integrationTest(
+    "Developer Tools shows a single engine's settings while local mode is on",
+  ),
+  async () => {
+    await openDeveloperTools(undefined, { mode: 'on', routes: [PARSE_ROUTE] }, [
+      createStandInEngine('only', 'Only engine', () => (
+        <div>Settings of the only engine</div>
+      )),
+    ]);
+    expect(screen.getByText('Settings of the only engine')).not.toBeNull();
+
+    const field = guaranteeNonNullable(
+      screen
+        .getByText('Local engine: off for this browser')
+        .closest<HTMLElement>('.panel__content__form__section'),
+    );
+    fireEvent.click(within(field).getByRole('button'));
+    expect(screen.queryByText('Settings of the only engine')).toBeNull();
   },
 );

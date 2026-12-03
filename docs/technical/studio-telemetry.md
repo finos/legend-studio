@@ -454,8 +454,9 @@ Design notes:
 
 - **One `call` event per local call.** `route` is the engine route below `pure/v1/`, e.g. `grammar/grammarToJson/model`. `durationMs` is the local engine's time alone. Calls that go to the engine server record nothing here.
 - **`failed` is an error answer, not a broken engine.** It is an error status, most often an error in the user's model, or a thrown error (`status` absent).
-- **`refused` means the call reran on the engine server,** and the session left local mode: no later `call` event comes from that session.
-- **`unavailable` fires at most once per session,** before its first local call: every call of that session then goes to the engine server.
+- **`refused` means the call reran on the engine server,** and the session left local mode: no later `call` event comes from that session until the user chooses an engine in the Dev Tool panel, or the engine's settings there retry.
+- **`unavailable` fires once per availability check,** before the session's first local call, and again after such a choice or retry: until then, the session's calls go to the engine server.
+- **`engineKey` is the engine chosen for the call.** Where plugins provide several engines, users can choose among them in the Dev Tool panel, so one session can record more than one.
 - **No content.** Neither event carries model text, JSON or element paths.
 - **Editor and viewer sessions.** The events come from the workspace editor, the project viewer and the showcase viewer. `sourceInfo.sourceType` tells them apart: `legend-source-studio-project-workspace`, `legend-source-project-projectId` or `legend-source-project-gav`, and `legend-source-studio-showcase`.
 
