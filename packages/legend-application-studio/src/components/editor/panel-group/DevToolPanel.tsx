@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
+import { Fragment } from 'react';
 import { observer } from 'mobx-react-lite';
 import {
   PanelFormBooleanField,
   Panel,
   PanelFormTextField,
   PanelForm,
+  PanelFormSection,
   CloudDownloadIcon,
+  CustomSelectorInput,
   PanelFormListItems,
   ServerIcon,
   clsx,
@@ -35,6 +38,7 @@ import { useEditorStore } from '../EditorStoreProvider.js';
 import { LEGEND_STUDIO_SETTING_KEY } from '../../../__lib__/LegendStudioSetting.js';
 import { PARSER_SECTION_MARKER, PURE_PARSER } from '@finos/legend-graph';
 import { ProjectDependencyCoordinates } from '@finos/legend-server-depot';
+import type { LegendStudioLocalEngineRouter } from '../../../stores/local-engine/LegendStudioLocalEngineRouter.js';
 
 /**
  * The backend servers Studio uses, and the way to the backend servers dialog,
@@ -91,6 +95,104 @@ const DevToolBackendServers = observer(() => {
   );
 });
 
+/**
+ * The choice that turns local mode off, beside the engines
+ */
+const LOCAL_ENGINE_OFF = '';
+
+type LocalEngineOption = { label: string; value: string };
+
+/**
+ * Local mode, where the deployment turns it on: with one local engine, a
+ * switch that turns it off in this browser; with several, the choice of the
+ * engine too. The chosen engine's own settings follow.
+ */
+const DevToolLocalEngine = observer(
+  (props: { router: LegendStudioLocalEngineRouter }) => {
+    const { router } = props;
+    const editorStore = useEditorStore();
+    const engine = router.engine;
+    const isOn = !router.isTurnedOffInThisBrowser;
+    const answers = `${engine.label} answers ${Array.from(router.routes).join(
+      ', ',
+    )}${
+      router.hasLeftLocalMode
+        ? '; this session uses the engine server after it refused a call'
+        : ''
+    }`;
+    const settings =
+      isOn && engine.renderDevToolSettings ? (
+        // NOTE: keyed by engine, so that another engine's settings start afresh
+        <Fragment key={engine.key}>
+          {engine.renderDevToolSettings({
+            retry: (): void => router.retry(),
+          })}
+        </Fragment>
+      ) : null;
+
+    if (router.engines.length === 1) {
+      return (
+        <>
+          <PanelFormBooleanField
+            name="Local engine: off for this browser"
+            prompt={`${answers}. Turn it off to send these calls to the engine server in this browser`}
+            value={router.isTurnedOffInThisBrowser}
+            isReadOnly={false}
+            update={(): void =>
+              router.setTurnedOffInThisBrowser(!router.isTurnedOffInThisBrowser)
+            }
+          />
+          {settings}
+        </>
+      );
+    }
+    const options: LocalEngineOption[] = [
+      ...router.engines.map((candidate) => ({
+        label: candidate.label,
+        value: candidate.key,
+      })),
+      { label: 'Off: engine server', value: LOCAL_ENGINE_OFF },
+    ];
+    const chooseEngine = (option: LocalEngineOption | null): void => {
+      if (option?.value === LOCAL_ENGINE_OFF) {
+        router.setTurnedOffInThisBrowser(true);
+      } else if (option) {
+        router.setEngine(option.value);
+      }
+    };
+    return (
+      <>
+        <PanelFormSection>
+          <div className="panel__content__form__section__header__label">
+            Local engine
+          </div>
+          <div className="panel__content__form__section__header__prompt">
+            {isOn
+              ? answers
+              : 'Local mode is off: the engine server answers every call'}
+            . The choice is kept in this browser
+          </div>
+          <CustomSelectorInput
+            aria-label="Local engine"
+            options={options}
+            value={options.find(
+              (option) =>
+                option.value === (isOn ? engine.key : LOCAL_ENGINE_OFF),
+            )}
+            onChange={chooseEngine}
+            isClearable={false}
+            darkMode={
+              !editorStore.applicationStore.layoutService
+                .TEMPORARY__isLightColorThemeEnabled
+            }
+          />
+        </PanelFormSection>
+        {settings}
+      </>
+    );
+  },
+);
+
 export const DevToolPanel = observer(() => {
   const editorStore = useEditorStore();
   // Engine
@@ -109,8 +211,8 @@ export const DevToolPanel = observer(() => {
       !engineConfig.useBase64ForAdhocConnectionDataUrls,
     );
 
-  // NOTE: shown only where the deployment turns local mode on: this switch
-  // can turn it off in this browser, never on
+  // NOTE: shown only where the deployment turns local mode on: it can turn it
+  // off in this browser, or choose another engine, never turn it on
   const localEngineRouter = editorStore.localEngineRouter;
 
   const toggleSetUseDevClientProtocol = (): void =>
@@ -208,25 +310,7 @@ export const DevToolPanel = observer(() => {
             !isValidUrl(engineConfig.baseUrl ?? '') ? 'Invalid URL' : ''
           }
         />
-        {localEngineRouter && (
-          <PanelFormBooleanField
-            name="Local engine: off for this browser"
-            prompt={`${localEngineRouter.engine.label} answers ${Array.from(
-              localEngineRouter.routes,
-            ).join(', ')}${
-              localEngineRouter.hasLeftLocalMode
-                ? '; this session uses the engine server after it refused a call'
-                : ''
-            }. Turn it off to send these calls to the engine server in this browser`}
-            value={localEngineRouter.isTurnedOffInThisBrowser}
-            isReadOnly={false}
-            update={(): void =>
-              localEngineRouter.setTurnedOffInThisBrowser(
-                !localEngineRouter.isTurnedOffInThisBrowser,
-              )
-            }
-          />
-        )}
+        {localEngineRouter && <DevToolLocalEngine router={localEngineRouter} />}
         <PanelFormBooleanField
           name="Use Dev client protocol version"
           prompt="Specifies if development client protocol (v_X_X_X) version should be used for execution"
