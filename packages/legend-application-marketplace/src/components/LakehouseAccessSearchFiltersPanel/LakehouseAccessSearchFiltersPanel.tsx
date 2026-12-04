@@ -23,6 +23,12 @@ import {
 } from '@finos/legend-art';
 import type { DeploymentIdFilterableSearchStore } from '../../stores/lakehouse/LegendMarketplaceLakehouseAccessSearchResultsStore.js';
 import {
+  DataProductLicenseFilter,
+  getDataProductLicenseDisplayLabel,
+  getDataProductLicenseTooltip,
+} from '../../stores/lakehouse/LegendMarketplaceSearchResultsStore.js';
+import {
+  FilterCheckboxOption,
   FilterSection,
   FiltersPanelHeader,
   SourceFilterSection,
@@ -85,6 +91,20 @@ export const LakehouseAccessSearchFiltersPanel: React.FC<{
         ) : (
           <>
             <SourceFilterSection store={store} onFilterChange={triggerSearch} />
+            <FilterSection title="Access">
+              {Object.values(DataProductLicenseFilter).map((value) => (
+                <FilterCheckboxOption
+                  key={value}
+                  label={getDataProductLicenseDisplayLabel(value)}
+                  checked={store.selectedLicenses.has(value)}
+                  tooltip={getDataProductLicenseTooltip(value)}
+                  onChange={() => {
+                    store.toggleLicense(value);
+                    triggerSearch();
+                  }}
+                />
+              ))}
+            </FilterSection>
             <FilterSection title="Deployment ID">
               <TextField
                 value={deploymentIdInput}

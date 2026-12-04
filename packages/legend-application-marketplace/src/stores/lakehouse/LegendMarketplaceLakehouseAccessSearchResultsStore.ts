@@ -44,8 +44,13 @@ import {
   processRawSearchResults,
 } from './SearchResultsStoreUtils.js';
 import {
-  type DataProductSourceFilter,
+  DataProductSourceFilter,
+  DataProductLicenseFilter,
   type FilterCounts,
+  DEFAULT_ITEMS_PER_PAGE,
+  type SearchResultsFilterParams,
+  getItemsPerPageOnViewModeChange,
+  parseEnumValues,
   type SourceFilterableSearchStore,
   DataProductSort,
   LEGEND_MARKETPLACE_SETTING_KEY_VIEW_MODE,
@@ -64,6 +69,8 @@ const DEPLOYMENT_ID_QUERY_PATTERN = /^\d+$/;
 export interface DeploymentIdFilterableSearchStore
   extends SourceFilterableSearchStore {
   selectedDeploymentIds: Set<string>;
+  selectedLicenses: Set<DataProductLicenseFilter>;
+  toggleLicense(value: DataProductLicenseFilter): void;
   addDeploymentId(value: string): void;
   applyDeploymentIdFilter(value: string): void;
   removeDeploymentId(value: string): void;
@@ -92,6 +99,8 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
   viewMode: SearchResultsViewMode;
   selectedSources: Set<DataProductSourceFilter> =
     new Set<DataProductSourceFilter>();
+  selectedLicenses: Set<DataProductLicenseFilter> =
+    new Set<DataProductLicenseFilter>();
   selectedDeploymentIds: Set<string> = new Set<string>();
   filterCounts: FilterCounts = {
     lakehouse_count: 0,
@@ -101,7 +110,7 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
   };
 
   page = 1;
-  itemsPerPage = 12;
+  itemsPerPage = DEFAULT_ITEMS_PER_PAGE;
   totalItems = 0;
   showAllProducts = false;
   hasFilteredDataProducts = false;
@@ -129,7 +138,14 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
     this.viewMode =
       persistedViewMode === SearchResultsViewMode.LIST
         ? SearchResultsViewMode.LIST
-        : SearchResultsViewMode.TILE;
+        : persistedViewMode === SearchResultsViewMode.GRID
+          ? SearchResultsViewMode.GRID
+          : SearchResultsViewMode.TILE;
+    this.itemsPerPage = getItemsPerPageOnViewModeChange(
+      this.itemsPerPage,
+      SearchResultsViewMode.TILE,
+      this.viewMode,
+    );
 
     makeObservable<
       LegendMarketplaceLakehouseAccessSearchResultsStore,
@@ -140,6 +156,7 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
       sort: observable,
       viewMode: observable,
       selectedSources: observable,
+      selectedLicenses: observable,
       selectedDeploymentIds: observable,
       filterCounts: observable,
       page: observable,
@@ -161,10 +178,12 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
       setHasFilteredDataProducts: action,
       setFilterCounts: action,
       toggleSource: action,
+      toggleLicense: action,
       addDeploymentId: action,
       applyDeploymentIdFilter: action,
       applyDeploymentIdFilterOffer: action,
       removeDeploymentId: action,
+      applyFilterParams: action,
       clearAllFilters: action,
       filterSortProducts: computed,
       isLoading: computed,
@@ -247,6 +266,14 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
   }
 
   setViewMode(viewMode: SearchResultsViewMode): void {
+    const itemsPerPage = getItemsPerPageOnViewModeChange(
+      this.itemsPerPage,
+      this.viewMode,
+      viewMode,
+    );
+    if (itemsPerPage !== this.itemsPerPage) {
+      this.setItemsPerPage(itemsPerPage);
+    }
     this.viewMode = viewMode;
     this.marketplaceBaseStore.applicationStore.settingService.persistValue(
       LEGEND_MARKETPLACE_SETTING_KEY_VIEW_MODE,
@@ -336,8 +363,41 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
     );
   }
 
+  toggleLicense(value: DataProductLicenseFilter): void {
+    const wasSelected = this.selectedLicenses.has(value);
+    if (wasSelected) {
+      this.selectedLicenses.delete(value);
+    } else {
+      this.selectedLicenses.add(value);
+    }
+    LegendMarketplaceTelemetryHelper.logEvent_ApplySearchFilter(
+      this.marketplaceBaseStore.applicationStore.telemetryService,
+      'license',
+      value,
+      wasSelected ? 'deselect' : 'select',
+      this.searchQuery,
+    );
+  }
+
+  /**
+   * Restores filters from a shared URL. Values the filters don't recognize (e.g. from
+   * a stale link) are ignored.
+   */
+  applyFilterParams(params: SearchResultsFilterParams): void {
+    parseEnumValues(DataProductSourceFilter, params.sources).forEach((value) =>
+      this.selectedSources.add(value),
+    );
+    parseEnumValues(DataProductLicenseFilter, params.licenses).forEach(
+      (value) => this.selectedLicenses.add(value),
+    );
+    params.deploymentIds
+      ?.filter((value) => DEPLOYMENT_ID_QUERY_PATTERN.test(value))
+      .forEach((value) => this.selectedDeploymentIds.add(value));
+  }
+
   clearAllFilters(): void {
     this.selectedSources.clear();
+    this.selectedLicenses.clear();
     this.selectedDeploymentIds.clear();
   }
 
@@ -347,8 +407,15 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
    * `searchQuery` — kept here rather than as an inline effect so the page doesn't
    * need to re-sequence "reset then search" itself.
    */
-  initialize(token: string | undefined, onError: (error: Error) => void): void {
+  initialize(
+    token: string | undefined,
+    onError: (error: Error) => void,
+    initialFilters?: SearchResultsFilterParams,
+  ): void {
     this.clearAllFilters();
+    if (initialFilters) {
+      this.applyFilterParams(initialFilters);
+    }
     this.setPage(1);
     this.setShowAllProducts(false);
     flowResult(this.executeSearch(this.searchQuery ?? '', token)).catch(
@@ -357,7 +424,11 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
   }
 
   get hasActiveFilters(): boolean {
-    return this.selectedSources.size > 0 || this.selectedDeploymentIds.size > 0;
+    return (
+      this.selectedSources.size > 0 ||
+      this.selectedLicenses.size > 0 ||
+      this.selectedDeploymentIds.size > 0
+    );
   }
 
   /**
@@ -390,6 +461,13 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
       filters.push(
         `${SearchFilterKey.DATA_PRODUCT_SOURCE}=${Array.from(this.selectedSources).join(',')}`,
       );
+    }
+    if (this.selectedLicenses.size > 0) {
+      // Map UNDEFINED → '' since the backend filters by empty string for unlicensed products.
+      const licenseValues = Array.from(this.selectedLicenses).map((l) =>
+        l === DataProductLicenseFilter.UNDEFINED ? '' : l,
+      );
+      filters.push(`${SearchFilterKey.LICENSE_TO}=${licenseValues.join(',')}`);
     }
     if (this.selectedDeploymentIds.size > 0) {
       filters.push(
