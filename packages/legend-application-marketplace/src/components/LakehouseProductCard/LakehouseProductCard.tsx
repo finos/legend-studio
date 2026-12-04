@@ -288,6 +288,8 @@ export const LakehouseProductCard = observer(
     hideTags?: boolean;
     /** Show the product's IDs under its title, marking an exact match. */
     productIds?: LakehouseProductIdsDisplay | undefined;
+    /** Highlight a product that "show all" has just added back to the results. */
+    isRevealed?: boolean | undefined;
   }): React.ReactNode => {
     const {
       productCardState,
@@ -296,6 +298,7 @@ export const LakehouseProductCard = observer(
       hideInfoPopover,
       hideTags,
       productIds,
+      isRevealed,
     } = props;
     const { exactMatch, isTitleId } = getLakehouseProductIdsState(
       productCardState,
@@ -405,6 +408,7 @@ export const LakehouseProductCard = observer(
         className={clsx('marketplace-lakehouse-data-product-card', {
           'marketplace-lakehouse-data-product-card--exact-match':
             exactMatch !== undefined,
+          'marketplace-lakehouse-data-product-card--revealed': isRevealed,
         })}
         moreInfo={moreInfoContent}
         moreInfoPreview={moreInfoPreview}
