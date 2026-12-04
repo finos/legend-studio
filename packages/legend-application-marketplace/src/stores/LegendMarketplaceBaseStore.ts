@@ -222,6 +222,9 @@ export class LegendMarketplaceBaseStore {
         authBaseUrl: this.applicationStore.config.lakehouseServerUrl,
         workflowBaseUrl:
           this.applicationStore.config.lakehousePermitWorkflowServerUrl,
+        // the permit workflow server does not accept the OIDC token yet,
+        // so this client stays on the session cookie
+        getAuthenticationToken: () => undefined,
       });
       this.permitWorkflowServerClient.setTracerService(
         this.applicationStore.tracerService,
