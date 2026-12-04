@@ -1,5 +1,7 @@
 # @finos/legend-extension-application-studio-depot-dashboard
 
+## 0.1.129
+
 ## 0.1.128
 
 ## 0.1.127

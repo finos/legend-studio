@@ -17,16 +17,21 @@
 import {
   CubeLambdaReadError,
   CubeLambdaReadErrorKind,
+  CubeRelationFunctionColumns,
   findCubeLambdaSources,
+  findCubeRelationFunction,
   func,
   FunctionSource,
   getCubeRelationInputCount,
+  hasCubeStep,
   ingestAccessor,
   IngestDatasetQualifier,
   IngestDatasetSource,
+  isCubeLambdaSource,
   isCubeRowsLet,
   printIR,
   readCubeQuery,
+  RelationFunction,
   resolveCubeType,
   splitCubeLambda,
   TypeFamily,
@@ -317,7 +322,55 @@ export interface CubeDefinitionFlowReading {
    * steps after it are read unchecked
    */
   readonly sqlIslands: readonly CubeDefinitionSqlIsland[];
+  /**
+   * Its calls of functions that take relations and give one, which Cube has
+   * no step of its own for, e.g. `->union(…)`, each one step
+   * (`RelationFunction`), in the flow's order
+   */
+  readonly relationFunctions: readonly CubeDefinitionRelationFunction[];
 }
+
+/** A call of a function that takes relations and gives one, which Cube has no step of its own for, drawn as one step */
+export interface CubeDefinitionRelationFunction {
+  readonly stepId: string;
+  /** The function as the call names it, e.g. `union` or `my::pkg::latest` */
+  readonly name: string;
+  /** Whether it is in Cube's list of relation functions (`CUBE_RELATION_FUNCTIONS`) */
+  readonly listed: boolean;
+  /** Whether Cube knows how its columns follow from its inputs': not for a function it doesn't know */
+  readonly columnsKnown: boolean;
+}
+
+/**
+ * What a host says above a flow whose relation functions Cube doesn't know
+ * the columns of have steps after them: that those steps aren't checked;
+ * `undefined` for a flow with none
+ */
+export const describeCubeDefinitionUncheckedFunctions = (
+  reading: CubeDefinitionFlowReading,
+): string | undefined => {
+  const names = uniq(
+    reading.relationFunctions
+      .filter(
+        (call) =>
+          !call.columnsKnown &&
+          reading.query.nodes.some(
+            (node) =>
+              reading.uncheckedStepIds.includes(node.id) &&
+              reading.query.getInputIds(node.id).includes(call.stepId),
+          ),
+      )
+      .flatMap((call) => {
+        const node = reading.query.nodes.find(
+          (each) => each.id === call.stepId,
+        );
+        return node instanceof RelationFunction ? [node.title] : [];
+      }),
+  );
+  return names.length
+    ? CUBE_DEFINITION_FLOW_MESSAGE.RELATION_FUNCTIONS_UNCHECKED(names)
+    : undefined;
+};
 
 /**
  * What a host says above a flow whose SQL, `#SQL{…}#`, has steps after it:
@@ -499,6 +552,67 @@ const bindClosedCall = (
               : UNRESOLVED,
           ),
       };
+};
+
+/**
+ * Whether the IR gives rows Cube reads as a relation: a source, a let that
+ * binds rows, or the call of a function that gives rows, which reads them
+ */
+const readsRelation = (
+  ir: IR | undefined,
+  lets: ReadonlyMap<string, IR>,
+): boolean => {
+  if (ir === undefined) {
+    return false;
+  }
+  if (ir.k === 'var') {
+    return isCubeRowsLet(lets.get(ir.name));
+  }
+  if (isCubeLambdaSource(ir)) {
+    return true;
+  }
+  return (
+    ir.k === 'func' &&
+    (getCubeRelationInputCount(ir.name) !== undefined ||
+      readsRelation(ir.params[0], lets))
+  );
+};
+
+/**
+ * The step of a call of a function that takes relations and gives one, which
+ * Cube has no step of its own for: of Cube's list of relation functions,
+ * reading the relations it takes, its columns as its entry says; of any other
+ * whose first value is rows, reading them, its columns not known. A
+ * user-defined function is opened, or drawn as one box, instead.
+ */
+const bindRelationFunction = (
+  call: Extract<IR, { readonly k: 'func' }>,
+  lets: ReadonlyMap<string, IR>,
+): CubeCallStep | undefined => {
+  if (hasCubeStep(call.name)) {
+    return undefined;
+  }
+  const definition = findCubeRelationFunction(call.name);
+  if (!definition && isCubeUserFunctionName(call.name)) {
+    return undefined;
+  }
+  const inputs = Array.from(
+    { length: definition?.relationInputs ?? 1 },
+    (_, index) => index,
+  );
+  if (!inputs.every((index) => readsRelation(call.params[index], lets))) {
+    return undefined;
+  }
+  return {
+    type: RelationFunction.TYPE,
+    inputs,
+    create: (id) =>
+      new RelationFunction(id, {
+        functionName: call.name,
+        definition,
+        values: call.params.slice(inputs.length).map((value) => printIR(value)),
+      }),
+  };
 };
 
 /** An island read as the steps of its SQL: each relation Cube reads in its place, with its step */
@@ -734,7 +848,9 @@ const expand = (
           sql,
         ),
         bindCall: (call) =>
-          sql.bindCall(call) ?? bindClosedCall(undefined, call),
+          sql.bindCall(call) ??
+          bindRelationFunction(call, new Map()) ??
+          bindClosedCall(undefined, call),
         expressions: CUBE_EXPRESSION_CODEC,
         forDrawing: true,
       },
@@ -938,6 +1054,7 @@ export const readCubeDefinition = (
       bindSource: createBindSource(options, untyped, sql),
       bindCall: (call) =>
         sql.bindCall(call) ??
+        bindRelationFunction(call, parts.lets) ??
         (expansion ? bindClosedCall(expansion, call) : undefined),
       expressions: CUBE_EXPRESSION_CODEC,
       forDrawing: true,
@@ -1037,6 +1154,20 @@ export const readCubeDefinition = (
       functionCalls,
       scalarFunctions,
       sqlIslands: readSqlIslands(query, stepIRs, sql, expansion),
+      relationFunctions: query.nodes.flatMap(
+        (node): CubeDefinitionRelationFunction[] =>
+          node instanceof RelationFunction
+            ? [
+                {
+                  stepId: node.id,
+                  name: node.functionName,
+                  listed: node.definition !== undefined,
+                  columnsKnown:
+                    node.columns !== CubeRelationFunctionColumns.UNKNOWN,
+                },
+              ]
+            : [],
+      ),
     };
   } catch (error) {
     if (error instanceof CubeLambdaReadError) {

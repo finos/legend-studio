@@ -16,15 +16,17 @@
 
 import { observer } from 'mobx-react-lite';
 import { flowResult } from 'mobx';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Container, Typography } from '@mui/material';
 import { FilterIcon } from '@finos/legend-art';
 import { useSyncStateAndSearchParam } from '@finos/legend-application';
 import { useSearchParams } from '@finos/legend-application/browser';
 import { isNonEmptyString } from '@finos/legend-shared';
 import {
+  readListParam,
   useAccessTokenRef,
   useHasReadSearchParams,
+  useSyncSearchParams,
 } from '../../../utils/SearchResultsPageHooks.js';
 import {
   useLegendMarketplaceLakehouseAccessSearchResultsStore,
@@ -32,6 +34,7 @@ import {
 } from '../../../application/providers/LegendMarketplaceLakehouseAccessSearchResultsStoreProvider.js';
 import {
   type DataProductSort,
+  parseSearchResultsViewMode,
   SearchResultsViewMode,
 } from '../../../stores/lakehouse/LegendMarketplaceSearchResultsStore.js';
 import { LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN } from '../../../__lib__/LegendMarketplaceNavigation.js';
@@ -99,14 +102,50 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
       // is gated on this instead of on `searchQuery` being defined.
       const hasReadSearchParams = useHasReadSearchParams();
 
+      // Filters in the URL (a shared link) are applied on the first search only; any
+      // later search (a new query) resets them, as before.
+      const hasRestoredFiltersFromUrl = useRef(false);
+      const [areFiltersSyncedToUrl, setAreFiltersSyncedToUrl] = useState(false);
+
       useEffect(() => {
         if (!hasReadSearchParams) {
           return;
         }
+        const urlFilters = hasRestoredFiltersFromUrl.current
+          ? undefined
+          : {
+              sources: readListParam(
+                searchParams,
+                LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.SOURCE,
+              ),
+              licenses: readListParam(
+                searchParams,
+                LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.ACCESS,
+              ),
+              deploymentIds: readListParam(
+                searchParams,
+                LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.DEPLOYMENT_ID,
+              ),
+            };
+        hasRestoredFiltersFromUrl.current = true;
+        const urlViewMode = parseSearchResultsViewMode(
+          searchParams.get(
+            LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.VIEW,
+          ),
+        );
+        if (urlViewMode) {
+          searchResultsStore.setViewMode(urlViewMode);
+        }
         searchResultsStore.initialize(
           tokenRef.current,
           applicationStore.alertUnhandledError,
+          urlFilters,
         );
+        // Only start writing filters to the URL once the ones in it were restored,
+        // otherwise the (still empty) store would wipe them.
+        setAreFiltersSyncedToUrl(true);
+        // `searchParams` is deliberately read once, on the first search.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [
         hasReadSearchParams,
         searchResultsStore,
@@ -114,6 +153,32 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
         tokenRef,
         applicationStore,
       ]);
+
+      const sourceParam = Array.from(searchResultsStore.selectedSources).join(
+        ',',
+      );
+      const accessParam = Array.from(searchResultsStore.selectedLicenses).join(
+        ',',
+      );
+      const deploymentIdParam = Array.from(
+        searchResultsStore.selectedDeploymentIds,
+      ).join(',');
+
+      // Keep the filters and view mode in the URL so the page can be shared.
+      useSyncSearchParams(
+        {
+          [LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.VIEW]:
+            searchResultsStore.viewMode,
+          [LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.SOURCE]:
+            sourceParam,
+          [LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.ACCESS]:
+            accessParam,
+          [LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN.DEPLOYMENT_ID]:
+            deploymentIdParam,
+        },
+        areFiltersSyncedToUrl,
+        setSearchParams,
+      );
 
       const isLoadingDataProducts = searchResultsStore.isLoading;
 
@@ -148,6 +213,22 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
           runSearch();
         },
         [searchResultsStore, runSearch],
+      );
+
+      // Entering or leaving the grid view changes the page size, so refetch.
+      const changeViewMode = useCallback(
+        (viewMode: SearchResultsViewMode) => {
+          const previousItemsPerPage = searchResultsStore.itemsPerPage;
+          searchResultsStore.setViewMode(viewMode);
+          if (searchResultsStore.itemsPerPage !== previousItemsPerPage) {
+            runSearch();
+          }
+          LegendMarketplaceTelemetryHelper.logEvent_ToggleViewMode(
+            applicationStore.telemetryService,
+            viewMode,
+          );
+        },
+        [searchResultsStore, applicationStore, runSearch],
       );
 
       const handleProductCardClick = useCallback(
@@ -210,20 +291,15 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
               </Typography>
               <SearchResultsSortControls
                 viewMode={searchResultsStore.viewMode}
-                onTileViewClick={() => {
-                  searchResultsStore.setViewMode(SearchResultsViewMode.TILE);
-                  LegendMarketplaceTelemetryHelper.logEvent_ToggleViewMode(
-                    applicationStore.telemetryService,
-                    SearchResultsViewMode.TILE,
-                  );
-                }}
-                onListViewClick={() => {
-                  searchResultsStore.setViewMode(SearchResultsViewMode.LIST);
-                  LegendMarketplaceTelemetryHelper.logEvent_ToggleViewMode(
-                    applicationStore.telemetryService,
-                    SearchResultsViewMode.LIST,
-                  );
-                }}
+                onTileViewClick={() =>
+                  changeViewMode(SearchResultsViewMode.TILE)
+                }
+                onListViewClick={() =>
+                  changeViewMode(SearchResultsViewMode.LIST)
+                }
+                onGridViewClick={() =>
+                  changeViewMode(SearchResultsViewMode.GRID)
+                }
                 sort={searchResultsStore.sort}
                 onSortChange={(sort: DataProductSort) => {
                   searchResultsStore.setSort(sort);

@@ -6200,6 +6200,36 @@ two stages or wait for the engine; whether to draft the engine route;
 what real islands read (`i()`, `p()`), with two or three examples; SQL as text only in the editor, or a Convert to
 Steps action too.
 
+### 11.35 Relation functions Cube has no step for, in the definition flow (2026-11-30)
+
+**Ask:** the user, on 2026-11-30: a user doesn't see the flow of a query that reads an accessor, then calls
+`->latest()`, a platform function that takes a relation and returns one. Plan to draw such functions, starting with
+the engine's, so the platform's can be added in a follow-up PR, all in this repository. The guide, with how to add a
+function, is `RELATION-FUNCTIONS.md`.
+
+**Findings:**
+
+- One call of a function Cube has no step for refused the whole definition (`noStep`), so the viewer showed Pure.
+  Called by its path, it was refused as a source instead.
+- `latest()` is in neither legend-engine nor legend-pure. The engine's relation library has eight functions that
+  take relations and return one that Cube has no step for: `union`, `unionAll`, `intersect`, `intersectAll`,
+  `except`, `exceptAll`, `asOfJoin` and `project` on a relation.
+
+**Done (one PR):**
+
+- One step type, `RelationFunction`, and a list of entries, `CUBE_RELATION_FUNCTIONS`: an entry names the function,
+  its relation inputs, its label and icon, and one of four column rules (`CubeRelationFunctionColumns`). The engine's
+  eight are listed; their rules are checked against the engine. A data product's
+  `meta::external::catalog::dataProduct::transformation::latest` is listed too, keeping its input's columns and
+  types (`SAME_AS_INPUT`; user, 2026-12-01), so the steps after it are checked.
+- The definition reader draws a listed call as its step, and any other whose first value is rows as a step whose
+  columns aren't known. A user-defined function is still opened or drawn as one box.
+- Hosts show a note when the steps after such a step aren't checked; the viewer's telemetry names the functions.
+- Cube's editor and Import Pure still refuse these calls.
+
+**Next:** the platform's other functions, as entries (the user's PR); the editor's step; columns from the engine for a
+function Cube doesn't know, with SQ2.
+
 ## 12. G. Risks and open questions
 
 ### 12.1 Risks

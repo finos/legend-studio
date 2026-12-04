@@ -24,6 +24,7 @@ import {
   jest,
   test,
 } from '@jest/globals';
+import { autorun } from 'mobx';
 import { ApplicationStore } from '@finos/legend-application';
 import {
   GraphManagerState,
@@ -91,13 +92,15 @@ const createStandInEngine = (
   answers: Record<string, LocalEngineResponse | Error>,
   options?: {
     key?: string;
+    label?: string;
     isAvailable?: () => Promise<boolean>;
+    requiresWebAssemblyGC?: boolean;
   },
 ): StandInEngine => {
   const calls: StandInEngine['calls'] = [];
   return {
     key: options?.key ?? 'stand-in',
-    label: 'Stand-in engine',
+    label: options?.label ?? 'Stand-in engine',
     supportedRoutes: Object.keys(answers),
     calls,
     answer: (route, request) => {
@@ -108,8 +111,43 @@ const createStandInEngine = (
         : Promise.resolve(answer);
     },
     ...(options?.isAvailable ? { isAvailable: options.isAvailable } : {}),
+    ...(options?.requiresWebAssemblyGC === undefined
+      ? {}
+      : { requiresWebAssemblyGC: options.requiresWebAssemblyGC }),
     isRefusal: (response) => response.body === REFUSAL,
   };
+};
+
+/**
+ * A stand-in local engine that answers parse only when the test says so, to
+ * act while a call is in flight
+ */
+const createWaitingEngine = (
+  key: string,
+): StandInEngine & { reply: (answer: LocalEngineResponse) => void } => {
+  const calls: StandInEngine['calls'] = [];
+  const replies: ((answer: LocalEngineResponse) => void)[] = [];
+  return {
+    key,
+    label: `Engine ${key}`,
+    supportedRoutes: [PARSE_ROUTE],
+    calls,
+    answer: (route, request) => {
+      calls.push({ route, request });
+      return new Promise((resolve) => replies.push(resolve));
+    },
+    isRefusal: (response) => response.body === REFUSAL,
+    reply: (answer) => guaranteeNonNullable(replies.shift())(answer),
+  };
+};
+
+/**
+ * Lets the promises waiting for the next turn of the event loop run
+ */
+const waitUntil = async (condition: () => boolean): Promise<void> => {
+  while (!condition()) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 };
 
 const createApplicationStore = (
@@ -491,6 +529,322 @@ describe(unitTest('Local engine: failures'), () => {
     expect(error.message).toEqual('worker crashed');
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(router?.hasLeftLocalMode).toBe(false);
+  });
+});
+
+describe(unitTest('Local engine: choosing an engine'), () => {
+  const parsesLocally = (key: string, label?: string): StandInEngine =>
+    createStandInEngine(
+      { [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL } },
+      { key, ...(label ? { label } : {}) },
+    );
+  const LOCAL_ON_FIRST = { ...LOCAL_ON, engine: 'first' };
+
+  test("the engines to choose from answer a listed route, in the plugins' order", () => {
+    const first = parsesLocally('first');
+    const unlisted = createStandInEngine(
+      { 'grammar/grammarToJson/lambda': { status: 200, body: '{}' } },
+      { key: 'unlisted' },
+    );
+    const second = parsesLocally('second');
+    const router = guaranteeNonNullable(
+      LegendStudioLocalEngineRouter.create(
+        createApplicationStore([first, unlisted, second], LOCAL_ON_FIRST),
+      ),
+    );
+
+    expect(router.engines).toEqual([first, second]);
+    expect(router.defaultEngine).toBe(first);
+    expect(router.engine).toBe(first);
+  });
+
+  test('a choice made in this browser applies only where the configuration turns local mode on with an engine', () => {
+    const first = parsesLocally('first');
+    const second = parsesLocally('second');
+    const applicationStore = createApplicationStore([first, second], LOCAL_ON);
+    applicationStore.settingService.persistValue(
+      LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE,
+      'second',
+    );
+
+    // several engines and none named: local mode stays off
+    expect(LegendStudioLocalEngineRouter.create(applicationStore)).toBe(
+      undefined,
+    );
+    expect(
+      LegendStudioLocalEngineRouter.create(
+        createApplicationStore([first, second], LOCAL_ON_FIRST),
+      )?.engine,
+    ).toBe(second);
+  });
+
+  test('a choice of an engine no plugin provides any more is ignored', () => {
+    const first = parsesLocally('first');
+    const applicationStore = createApplicationStore([first], LOCAL_ON_FIRST);
+    applicationStore.settingService.persistValue(
+      LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE,
+      'gone',
+    );
+
+    expect(LegendStudioLocalEngineRouter.create(applicationStore)?.engine).toBe(
+      first,
+    );
+  });
+
+  test("choosing an engine moves the calls to it, and is remembered in this browser unless it is the deployment's", async () => {
+    const first = parsesLocally('first');
+    const second = createStandInEngine(
+      {
+        [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL },
+        [COMPOSE_ROUTE]: { status: 200, body: '// composed by second' },
+      },
+      { key: 'second' },
+    );
+    const { applicationStore, router, graphManagerState } = await createSession(
+      [first, second],
+      LOCAL_ON_FIRST,
+    );
+    const session = guaranteeNonNullable(router);
+    expect(Array.from(session.routes)).toEqual([PARSE_ROUTE]);
+
+    session.setEngine('second');
+    fetchSpy.mockClear();
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    expect(await graphManagerState.graphManager.entitiesToPureCode([])).toEqual(
+      '// composed by second',
+    );
+
+    expect(Array.from(session.routes)).toEqual([PARSE_ROUTE, COMPOSE_ROUTE]);
+    expect(first.calls).toHaveLength(0);
+    expect(second.calls.map((call) => call.route)).toEqual([
+      PARSE_ROUTE,
+      COMPOSE_ROUTE,
+    ]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(
+      applicationStore.settingService.getStringValue(
+        LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE,
+      ),
+    ).toEqual('second');
+    expect(
+      (await createSession([first, second], LOCAL_ON_FIRST)).router?.engine,
+    ).toBe(second);
+
+    session.setEngine('first');
+    expect(
+      applicationStore.settingService.getStringValue(
+        LEGEND_STUDIO_SETTING_KEY.ENGINE_LOCAL_ENGINE,
+      ),
+    ).toBeFalsy();
+  });
+
+  test('choosing an engine turns local mode back on, returns the session to it, and checks availability anew', async () => {
+    const firstIsAvailable = jest.fn(() => Promise.resolve(true));
+    const first = createStandInEngine(
+      { [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL } },
+      { key: 'first', isAvailable: firstIsAvailable },
+    );
+    const second = parsesLocally('second');
+    const { router, graphManagerState } = await createSession(
+      [first, second],
+      LOCAL_ON_FIRST,
+    );
+    const session = guaranteeNonNullable(router);
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    session.setTurnedOffInThisBrowser(true);
+    session.leaveLocalMode();
+
+    session.setEngine('first');
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+
+    expect(session.isTurnedOffInThisBrowser).toBe(false);
+    expect(session.hasLeftLocalMode).toBe(false);
+    expect(firstIsAvailable).toHaveBeenCalledTimes(2);
+    expect(first.calls).toHaveLength(2);
+  });
+
+  test('the chosen engine and its routes are observable', async () => {
+    const first = parsesLocally('first');
+    const second = createStandInEngine(
+      {
+        [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL },
+        [COMPILE_ROUTE]: { status: 200, body: '{}' },
+      },
+      { key: 'second' },
+    );
+    const { router } = await createSession([first, second], LOCAL_ON_FIRST);
+    const session = guaranteeNonNullable(router);
+    const seen: string[] = [];
+    const dispose = autorun(() =>
+      seen.push(`${session.engine.key}: ${Array.from(session.routes).join()}`),
+    );
+    session.setEngine('second');
+    dispose();
+
+    expect(seen).toEqual([
+      `first: ${PARSE_ROUTE}`,
+      `second: ${PARSE_ROUTE},${COMPILE_ROUTE}`,
+    ]);
+  });
+
+  test('an engine that needs no WebAssembly GC is used in a browser without it', async () => {
+    const remote = createStandInEngine(
+      { [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL } },
+      { key: 'remote', requiresWebAssemblyGC: false },
+    );
+    const { graphManagerState } = await createSession([remote], LOCAL_ON, {
+      supportsWebAssemblyGC: false,
+    });
+    fetchSpy.mockClear();
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+
+    expect(remote.calls).toHaveLength(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test('a call made while another engine is chosen goes to the engine server', async () => {
+    let answerAvailability: (isAvailable: boolean) => void = () => undefined;
+    const firstIsAvailable = jest.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answerAvailability = resolve;
+        }),
+    );
+    const first = createStandInEngine(
+      { [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL } },
+      { key: 'first', isAvailable: firstIsAvailable },
+    );
+    const second = parsesLocally('second');
+    const { router, graphManagerState } = await createSession(
+      [first, second],
+      LOCAL_ON_FIRST,
+    );
+    fetchSpy.mockClear();
+    const call = graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    await waitUntil(() => firstIsAvailable.mock.calls.length > 0);
+    guaranteeNonNullable(router).setEngine('second');
+    answerAvailability(true);
+    await call;
+
+    expect(first.calls).toHaveLength(0);
+    expect(second.calls).toHaveLength(0);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(router?.hasLeftLocalMode).toBe(false);
+  });
+
+  test('a refusal of a call made before another engine is chosen is rerun on the engine server, and the session stays local', async () => {
+    const first = createWaitingEngine('first');
+    const second = parsesLocally('second');
+    const { applicationStore, router, graphManagerState } = await createSession(
+      [first, second],
+      LOCAL_ON_FIRST,
+    );
+    const notifyWarning = jest.spyOn(
+      applicationStore.notificationService,
+      'notifyWarning',
+    );
+    const logEvent = jest.spyOn(applicationStore.telemetryService, 'logEvent');
+    fetchSpy.mockClear();
+    const call = graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    await waitUntil(() => first.calls.length > 0);
+    guaranteeNonNullable(router).setEngine('second');
+    first.reply({ status: 400, body: REFUSAL });
+    await call;
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(router?.hasLeftLocalMode).toBe(false);
+    expect(router?.isLocalRoute(PARSE_ROUTE)).toBe(true);
+    expect(notifyWarning).not.toHaveBeenCalled();
+    expect(
+      logEvent.mock.calls
+        .filter(
+          ([event]) => event === LEGEND_STUDIO_APP_EVENT.LOCAL_ENGINE_CALL,
+        )
+        .map(([, data]) => (data as { engineKey: string }).engineKey),
+    ).toEqual(['first']);
+  });
+
+  test('a refusal of a call made before a retry is rerun on the engine server, and the session stays local', async () => {
+    const engine = createWaitingEngine('only');
+    const { router, graphManagerState } = await createSession(
+      [engine],
+      LOCAL_ON,
+    );
+    fetchSpy.mockClear();
+    const call = graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    await waitUntil(() => engine.calls.length > 0);
+    guaranteeNonNullable(router).retry();
+    engine.reply({ status: 400, body: REFUSAL });
+    await call;
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(router?.hasLeftLocalMode).toBe(false);
+  });
+
+  test('the notice of a refusal names the engine, and the way back where there is one', async () => {
+    const refuses = (key: string, label: string): StandInEngine =>
+      createStandInEngine(
+        { [PARSE_ROUTE]: { status: 400, body: REFUSAL } },
+        { key, label },
+      );
+    const choosing = await createSession(
+      [refuses('first', 'First engine'), refuses('second', 'Second engine')],
+      LOCAL_ON_FIRST,
+    );
+    const choosingNotice = jest.spyOn(
+      choosing.applicationStore.notificationService,
+      'notifyWarning',
+    );
+    guaranteeNonNullable(choosing.router).setEngine('second');
+    await choosing.graphManagerState.graphManager.pureCodeToEntities(
+      MODEL_TEXT,
+    );
+    const alone = await createSession(
+      [refuses('only', 'Only engine')],
+      LOCAL_ON,
+    );
+    const aloneNotice = jest.spyOn(
+      alone.applicationStore.notificationService,
+      'notifyWarning',
+    );
+    await alone.graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+
+    expect(choosingNotice.mock.calls[0]?.[0]).toMatch(
+      /^Second engine can't answer a call .* in the Developer Tools panel$/,
+    );
+    expect(aloneNotice.mock.calls[0]?.[0]).toMatch(
+      /^Only engine can't answer a call .* for the rest of this session$/,
+    );
+  });
+
+  test('an engine with settings that is not available says where to make it available, once per check', async () => {
+    const isAvailable = jest.fn(() => Promise.resolve(false));
+    const engine = {
+      ...createStandInEngine(
+        { [PARSE_ROUTE]: { status: 200, body: EMPTY_MODEL } },
+        { key: 'remote', label: 'Remote engine', isAvailable },
+      ),
+      renderDevToolSettings: (): undefined => undefined,
+    };
+    const { applicationStore, router, graphManagerState } = await createSession(
+      [engine],
+      LOCAL_ON,
+    );
+    const notifyWarning = jest.spyOn(
+      applicationStore.notificationService,
+      'notifyWarning',
+    );
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    expect(notifyWarning).toHaveBeenCalledTimes(1);
+    expect(notifyWarning.mock.calls[0]?.[0]).toMatch(
+      /^Remote engine is not available: .* Developer Tools panel/,
+    );
+
+    guaranteeNonNullable(router).retry();
+    await graphManagerState.graphManager.pureCodeToEntities(MODEL_TEXT);
+    expect(isAvailable).toHaveBeenCalledTimes(2);
+    expect(notifyWarning).toHaveBeenCalledTimes(2);
   });
 });
 

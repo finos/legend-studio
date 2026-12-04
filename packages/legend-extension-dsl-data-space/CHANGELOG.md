@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-data-space
 
+## 10.4.283
+
 ## 10.4.282
 
 ## 10.4.281

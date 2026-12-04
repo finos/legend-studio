@@ -866,3 +866,72 @@ describe('getDataProductLicenseTooltip', () => {
     ).toBe('Data product with no license defined');
   });
 });
+
+describe('LegendMarketplaceSearchResultsStore - filters and view mode from the URL', () => {
+  test('applyFilterParams restores known filters and ignores unknown ones', async () => {
+    const { store } = await setupStore();
+
+    store.applyFilterParams({
+      sources: ['Internal', 'Bogus'],
+      licenses: ['Restricted', 'Nope'],
+      taxonomyNodeIds: ['a.b'],
+    });
+
+    expect(Array.from(store.selectedSources)).toEqual(['Internal']);
+    expect(Array.from(store.selectedLicenses)).toEqual(['Restricted']);
+    expect(Array.from(store.selectedTaxonomyNodeIds)).toEqual(['a.b']);
+  });
+
+  test('the grid view shows 36 per page, and going back restores 12', async () => {
+    const { store } = await setupStore();
+
+    store.setViewMode(SearchResultsViewMode.GRID);
+    expect(store.itemsPerPage).toBe(36);
+
+    store.setViewMode(SearchResultsViewMode.LIST);
+    expect(store.itemsPerPage).toBe(12);
+  });
+
+  test('changing view mode keeps the page when the page size is unchanged', async () => {
+    const { store } = await setupStore();
+    store.setPage(3);
+
+    store.setViewMode(SearchResultsViewMode.LIST);
+
+    expect(store.page).toBe(3);
+  });
+});
+
+describe('LegendMarketplaceSearchResultsStore - taxonomy in the URL', () => {
+  test('a selected parent is one URL entry, and restores to its whole subtree', async () => {
+    const { store } = await setupStore();
+    store.setTaxonomyTree(mockTaxonomyTreeResponse.taxonomy_tree);
+    store.toggleTaxonomyNode('referenceData');
+    const selectedIds = Array.from(store.selectedTaxonomyNodeIds).sort();
+    expect(selectedIds.length).toBeGreaterThan(1);
+    expect(store.taxonomyUrlNodeIds).toEqual(['referenceData']);
+
+    const { store: restored } = await setupStore();
+    restored.applyFilterParams({
+      sources: [],
+      licenses: [],
+      taxonomyNodeIds: store.taxonomyUrlNodeIds,
+    });
+    // the tree arrives after the first search, so the subtree is selected then
+    restored.setTaxonomyTree(mockTaxonomyTreeResponse.taxonomy_tree);
+
+    expect(Array.from(restored.selectedTaxonomyNodeIds).sort()).toEqual(
+      selectedIds,
+    );
+  });
+
+  test('a selected leaf is one URL entry', async () => {
+    const { store } = await setupStore();
+    store.setTaxonomyTree(mockTaxonomyTreeResponse.taxonomy_tree);
+    store.toggleTaxonomyNode('referenceData::marketData::esg');
+
+    expect(store.taxonomyUrlNodeIds).toEqual([
+      'referenceData::marketData::esg',
+    ]);
+  });
+});

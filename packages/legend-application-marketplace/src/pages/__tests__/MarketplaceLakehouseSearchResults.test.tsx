@@ -186,6 +186,17 @@ beforeEach(() => {
   mockSetSearchParams.mockReset();
 });
 
+/**
+ * The URL search params after every `setSearchParams` update so far, applied in
+ * order — the page updates them from several places (query, producer search, view
+ * mode, filters), so tests shouldn't depend on how many calls that takes.
+ */
+const getAppliedSearchParams = (): URLSearchParams =>
+  mockSetSearchParams.mock.calls.reduce<URLSearchParams>((params, call) => {
+    const update = call[0] as (params: URLSearchParams) => URLSearchParams;
+    return update(params);
+  }, new URLSearchParams());
+
 describe('MarketplaceLakehouseSearchResults', () => {
   test('renders search box pre-filled based on URL query param', async () => {
     await setupTestComponent('data', 'prod');
@@ -221,13 +232,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     const searchInput = await screen.findByDisplayValue('data');
 
     // Verify that URL param has initial value
-    expect(mockSetSearchParams).toHaveBeenCalledTimes(1);
-    const setParamsFn1 = mockSetSearchParams.mock.calls[0]?.[0] as (
-      params: URLSearchParams,
-    ) => URLSearchParams;
-    const params1 = new URLSearchParams();
-    const newParams1 = setParamsFn1(params1);
-    expect(newParams1.get('query')).toBe('data');
+    expect(getAppliedSearchParams().get('query')).toBe('data');
 
     // Update search input
     fireEvent.change(searchInput, { target: { value: 'new search' } });
@@ -242,13 +247,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
       await flushMicrotasks();
     });
 
-    expect(mockSetSearchParams).toHaveBeenCalledTimes(2);
-    const setParamsFn2 = mockSetSearchParams.mock.calls[1]?.[0] as (
-      params: URLSearchParams,
-    ) => URLSearchParams;
-    const params2 = new URLSearchParams();
-    const newParams2 = setParamsFn2(params2);
-    expect(newParams2.get('query')).toBe('new search');
+    expect(getAppliedSearchParams().get('query')).toBe('new search');
   });
 
   test('Field search navigates to the dedicated field results page and logs telemetry', async () => {
@@ -291,13 +290,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     await setupTestComponent('data', 'prod');
 
     // Verify that URL param has initial value
-    expect(mockSetSearchParams).toHaveBeenCalledTimes(1);
-    const setParamsFn1 = mockSetSearchParams.mock.calls[0]?.[0] as (
-      params: URLSearchParams,
-    ) => URLSearchParams;
-    const params1 = new URLSearchParams();
-    const newParams1 = setParamsFn1(params1);
-    expect(newParams1.get('useProducerSearch')).toBe('false');
+    expect(getAppliedSearchParams().get('useProducerSearch')).toBe('false');
 
     // Turn on producer search
     const searchSettingsButton = screen.getByTitle('Search settings');
@@ -315,13 +308,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
       // Wait for microtask queue to flush to update search params
       await flushMicrotasks();
-      expect(mockSetSearchParams).toHaveBeenCalledTimes(2);
-      const setParamsFn2 = mockSetSearchParams.mock.calls[1]?.[0] as (
-        params: URLSearchParams,
-      ) => URLSearchParams;
-      const params2 = new URLSearchParams();
-      const newParams2 = setParamsFn2(params2);
-      expect(newParams2.get('useProducerSearch')).toBe('true');
+      expect(getAppliedSearchParams().get('useProducerSearch')).toBe('true');
     });
   });
 

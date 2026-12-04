@@ -27,6 +27,7 @@ import {
   type Query,
   type QueryNode,
   RelationalTableSource,
+  RelationFunction,
   ServiceSource,
 } from '@finos/legend-cube';
 import { type Edge, MarkerType, type Node, Position } from '@xyflow/react';
@@ -375,6 +376,13 @@ export const getCubeCanvasNodeLabel = (
   }
   if (node instanceof ServiceSource) {
     return { title: node.serviceName, detail: node.pattern };
+  }
+  if (node instanceof RelationFunction) {
+    // its values after its relations, as Pure prints them: a condition, a date
+    return {
+      title: node.title,
+      detail: node.values.length ? node.values.join(', ') : undefined,
+    };
   }
   if (node instanceof DataSpaceSource && node.entityName !== undefined) {
     return { title: node.entityName, detail: node.dataSpaceName };

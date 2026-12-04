@@ -76,6 +76,8 @@ export * from './nodes/transforms/Partition.js';
 export * from './nodes/transforms/Pivot.js';
 export * from './nodes/transforms/Concat.js';
 export * from './nodes/transforms/ConcatAutofix.js';
+export * from './nodes/transforms/RelationFunction.js';
+export * from './nodes/transforms/RelationFunctions.js';
 export * from './nodes/UnknownNode.js';
 export * from './nodes/NodeRegistry.js';
 

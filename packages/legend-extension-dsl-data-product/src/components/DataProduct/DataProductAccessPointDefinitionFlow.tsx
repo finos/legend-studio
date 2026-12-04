@@ -333,6 +333,10 @@ export const DataProductAccessPointDefinitionFlow = observer(
     // SQL drawn as one box, its columns not known: the steps after it
     // aren't checked
     const uncheckedSql = entry.describeCubeDefinitionUncheckedSql(reading);
+    // a function Cube has no step for, whose columns it doesn't know, e.g.
+    // one not in its list: the steps after it aren't checked
+    const uncheckedFunctions =
+      entry.describeCubeDefinitionUncheckedFunctions(reading);
     return (
       <>
         {uncheckedSql !== undefined && (
@@ -341,6 +345,14 @@ export const DataProductAccessPointDefinitionFlow = observer(
             role="note"
           >
             {uncheckedSql}
+          </div>
+        )}
+        {uncheckedFunctions !== undefined && (
+          <div
+            className="data-product__viewer__definition__note data-product__viewer__definition__note--warning"
+            role="note"
+          >
+            {uncheckedFunctions}
           </div>
         )}
         {uncheckedCalls.length > 0 && (

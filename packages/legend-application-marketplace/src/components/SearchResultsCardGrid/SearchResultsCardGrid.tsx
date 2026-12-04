@@ -25,6 +25,10 @@ import { SearchResultsViewMode } from '../../stores/lakehouse/LegendMarketplaceS
 import { LakehouseProductCard } from '../LakehouseProductCard/LakehouseProductCard.js';
 import { LakehouseProductListItem } from '../LakehouseProductCard/LakehouseProductListItem.js';
 import type { ProductCardState } from '../../stores/lakehouse/dataProducts/ProductCardState.js';
+import {
+  LakehouseProductGridView,
+  type LakehouseProductGridVariant,
+} from '../LakehouseProductCard/LakehouseProductGridView.js';
 import { PaginationControls } from '../Pagination/PaginationControls.js';
 import type { LakehouseProductIdsDisplay } from '../LakehouseProductCard/LakehouseProductIds.js';
 
@@ -55,6 +59,8 @@ export const SearchResultsCardGrid: React.FC<{
    * DID is the query. Only the Lakehouse Access page asks for it.
    */
   productIds?: LakehouseProductIdsDisplay | undefined;
+  /** The columns of the grid view; the Lakehouse ones unless told otherwise. */
+  gridVariant?: LakehouseProductGridVariant | undefined;
 }> = observer(
   ({
     isLoading,
@@ -70,6 +76,7 @@ export const SearchResultsCardGrid: React.FC<{
     onPageChange,
     onItemsPerPageChange,
     productIds,
+    gridVariant,
   }) => {
     // With "show all" on, the products it adds back are the ones below the hygiene
     // threshold, which the search would otherwise have left out.
@@ -172,6 +179,40 @@ export const SearchResultsCardGrid: React.FC<{
           </div>
         )}
         {showAllPrompt}
+        {viewMode === SearchResultsViewMode.GRID && (
+          <LakehouseProductGridView
+            products={products ?? []}
+            onRowClick={onProductCardClick}
+            variant={gridVariant}
+          />
+        )}
+        {canShowAll && (
+          <div className="marketplace-lakehouse-search-results__show-all-container">
+            <div className="marketplace-lakehouse-search-results__show-all-text-row">
+              <Typography
+                variant="body1"
+                className="marketplace-lakehouse-search-results__show-all-text"
+              >
+                Can&apos;t find what you&apos;re looking for?
+              </Typography>
+              <Tooltip
+                title="Data products might be automatically filtered out if they are identified as duplicates (e.g. QA, UAT, DEV)"
+                placement="top"
+                arrow={true}
+              >
+                <span className="marketplace-lakehouse-search-results__show-all-info-icon">
+                  <InfoCircleIcon />
+                </span>
+              </Tooltip>
+            </div>
+            <button
+              className="marketplace-lakehouse-search-results__show-all-btn"
+              onClick={onShowAllProducts}
+            >
+              Show all data products
+            </button>
+          </div>
+        )}
         <PaginationControls
           totalItems={totalItems}
           itemsPerPage={itemsPerPage}

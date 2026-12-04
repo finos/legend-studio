@@ -120,6 +120,17 @@
     padding: 0.4rem 0;
   }
 
+  &__link {
+    color: var(--color-legacylight-light-blue-400);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+
+    &:hover {
+      color: var(--color-legacylight-light-blue-600);
+    }
+  }
+
   &__star-btn {
     display: flex;
     align-items: center;

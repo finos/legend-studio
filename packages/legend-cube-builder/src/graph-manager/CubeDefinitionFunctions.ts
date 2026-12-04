@@ -17,6 +17,7 @@
 import {
   CubeLambdaReadError,
   findCubeFreeVariables,
+  findCubeRelationFunction,
   getCubeRelationInputCount,
   IngestDatasetQualifier,
   type CubeLambdaParts,
@@ -118,9 +119,15 @@ export class CubeDefinitionFunctions {
   }
 }
 
-/** Whether a call's name may be a user-defined function's: a path, not one of the engine's own */
+/**
+ * Whether a call's name may be a user-defined function's: a path, not one of
+ * the engine's own, nor one of Cube's list of relation functions, which a
+ * flow draws as a step (`CUBE_RELATION_FUNCTIONS`)
+ */
 export const isCubeUserFunctionName = (name: string): boolean =>
-  name.includes('::') && !name.startsWith('meta::');
+  name.includes('::') &&
+  !name.startsWith('meta::') &&
+  !findCubeRelationFunction(name);
 
 /** Each object of the IR, once */
 const visitIR = (ir: unknown, visit: (node: IR) => void): void => {

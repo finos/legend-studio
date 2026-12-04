@@ -21,6 +21,18 @@ import type {
 } from '@finos/legend-graph';
 
 /**
+ * What a local engine's Dev Tool settings can ask of Studio
+ */
+export interface LegendStudioLocalEngineDevToolContext {
+  /**
+   * Checks the engine's availability anew and, if the session left local
+   * mode, returns to it: for a change that may make the engine usable again,
+   * e.g. a credential the user entered
+   */
+  retry: () => void;
+}
+
+/**
  * A local engine answers some engine calls in the browser, instead of the
  * engine server. A plugin provides it (see
  * `LegendStudioApplicationPlugin.getExtraLocalEngines`), and the deployment's
@@ -55,14 +67,32 @@ export interface LegendStudioLocalEngine {
   ): Promise<LocalEngineResponse>;
   /**
    * Whether the engine can run in this browser, e.g. whether its module loads.
-   * Studio checks it once, before the first local call; when it resolves to
-   * `false`, every call goes to the engine server.
+   * Studio checks it before the first local call, and again only when the
+   * engine is chosen anew or its Dev Tool settings retry; when it resolves to
+   * `false`, the calls go to the engine server.
    */
   isAvailable?(): Promise<boolean>;
   /**
    * Whether an answer means "this call is not supported here", rather than an
    * error in the user's model. Studio then reruns the call on the engine
-   * server, and every later call goes there too.
+   * server, and every later call goes there too, until the engine is chosen
+   * anew or its Dev Tool settings retry.
    */
   isRefusal?(response: LocalEngineResponse): boolean;
+  /**
+   * Whether the engine needs WebAssembly GC, which Studio checks in the
+   * browser before the first local call. `true` unless set: an engine that
+   * runs elsewhere, e.g. on a server, sets it to `false`.
+   */
+  requiresWebAssemblyGC?: boolean;
+  /**
+   * Fields shown under the engine in the Dev Tool panel while it is the
+   * chosen local engine, e.g. for a credential it needs.
+   *
+   * NOTE: Studio calls this while it renders the panel: return an element,
+   * and call no hooks here.
+   */
+  renderDevToolSettings?(
+    context: LegendStudioLocalEngineDevToolContext,
+  ): React.ReactNode | undefined;
 }
