@@ -1,5 +1,15 @@
 # @finos/legend-application-marketplace
 
+## 0.5.27
+
+### Patch Changes
+
+- [#6001](https://github.com/finos/legend-studio/pull/6001) [`4da8613`](https://github.com/finos/legend-studio/commit/4da8613ce9116e531d4bdfc4dec6e9f96a4f590f) ([@nguyenqchi](https://github.com/nguyenqchi)) - Refine the Marketplace search results grid view: the DataSpace grid drops the Group ID, Artifact ID and Version columns, renames the name column to "DataSpace Name" and adds a "Studio Project ID" column linking to the Studio project (included in the CSV export); the Data Product grid adds a "Producer Environment" column and drops the Environment and Version columns.
+
+- [#6001](https://github.com/finos/legend-studio/pull/6001) [`4da8613`](https://github.com/finos/legend-studio/commit/4da8613ce9116e531d4bdfc4dec6e9f96a4f590f) ([@nguyenqchi](https://github.com/nguyenqchi)) - Add an AG Grid view (36 products per page) to the Lakehouse Access and DataSpaces search tabs, add the Access filter to the Lakehouse Access tab, and keep each tab's filters and view mode in the page URL so a search can be shared.
+
+- [#6003](https://github.com/finos/legend-studio/pull/6003) [`5a449fb`](https://github.com/finos/legend-studio/commit/5a449fb3a1097abc56e0ba8128ff347dcd7a5898) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Keep the permit workflow server client on the session cookie when the token client is on, as the permit workflow server does not accept the OIDC token yet.
+
 ## 0.5.26
 
 ## 0.5.25

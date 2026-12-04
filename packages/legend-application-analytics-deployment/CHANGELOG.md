@@ -1,5 +1,7 @@
 # @finos/legend-application-analytics-deployment
 
+## 13.291.0
+
 ## 13.290.0
 
 ## 13.289.0
