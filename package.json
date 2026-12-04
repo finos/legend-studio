@@ -123,6 +123,7 @@
     "@finos/eslint-plugin-legend-studio": "workspace:*",
     "@finos/legend-dev-utils": "workspace:*",
     "@finos/stylelint-config-legend-studio": "workspace:*",
+    "@jest/test-sequencer": "29.7.0",
     "@types/node": "22.13.10",
     "chalk": "5.4.1",
     "cross-env": "7.0.3",
