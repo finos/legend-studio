@@ -186,6 +186,14 @@
     }
   }
 
+  &--three &__slider {
+    width: calc(33.333% - 0.2rem);
+
+    &--far-right {
+      transform: translateX(200%);
+    }
+  }
+
   &--four &__slider {
     width: calc(25% - 0.15rem);
 

@@ -312,3 +312,24 @@ describe('LegendMarketplaceLakehouseAccessSearchResultsStore - pagination and vi
     ).toBe(SearchResultsViewMode.LIST);
   });
 });
+
+describe('LegendMarketplaceLakehouseAccessSearchResultsStore - filters from the URL', () => {
+  test('applyFilterParams restores known filters and ignores unknown ones', async () => {
+    const { store } = await setupStore();
+
+    store.applyFilterParams({
+      sources: ['External', 'Bogus'],
+      licenses: ['Enterprise', 'Nope'],
+      deploymentIds: ['123', 'abc'],
+    });
+
+    expect(Array.from(store.selectedSources)).toEqual(['External']);
+    expect(Array.from(store.selectedLicenses)).toEqual(['Enterprise']);
+    expect(Array.from(store.selectedDeploymentIds)).toEqual(['123']);
+    expect(store.buildSearchFilters()).toEqual([
+      'data_product_source=External',
+      'license_to=Enterprise',
+      'deployment_id=123',
+    ]);
+  });
+});

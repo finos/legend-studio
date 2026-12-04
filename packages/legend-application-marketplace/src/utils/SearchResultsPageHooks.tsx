@@ -15,6 +15,8 @@
  */
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { SetURLSearchParams } from 'react-router';
+import { isNonEmptyString } from '@finos/legend-shared';
 import { useAuth } from 'react-oidc-context';
 
 /**
@@ -55,4 +57,56 @@ export const useHasReadSearchParams = (): boolean => {
   }, []);
 
   return hasReadSearchParams;
+};
+
+/** The values of a comma-separated list search param (empty if it's absent). */
+export const readListParam = (
+  searchParams: URLSearchParams,
+  key: string,
+): string[] =>
+  (searchParams.get(key) ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(isNonEmptyString);
+
+/**
+ * Writes the given search params (an empty value removes the param) to the URL, in
+ * place, so a search results page's filters and view mode can be shared. Other
+ * params, like the query, are left alone.
+ *
+ * Nothing is written until `enabled`: the page has to restore the values already in
+ * the URL first, or its (still empty) state would wipe them.
+ */
+export const useSyncSearchParams = (
+  params: Record<string, string>,
+  enabled: boolean,
+  setSearchParams: SetURLSearchParams,
+): void => {
+  // react-router's setSearchParams changes on every render, so keep it in a ref
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
+  const serializedParams = JSON.stringify(params);
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    const entries = Object.entries(
+      JSON.parse(serializedParams) as Record<string, string>,
+    );
+    setSearchParamsRef.current(
+      (current) => {
+        const next = new URLSearchParams(current);
+        entries.forEach(([key, value]) => {
+          if (value) {
+            next.set(key, value);
+          } else {
+            next.delete(key);
+          }
+        });
+        return next.toString() === current.toString() ? current : next;
+      },
+      { replace: true },
+    );
+  }, [enabled, serializedParams]);
 };

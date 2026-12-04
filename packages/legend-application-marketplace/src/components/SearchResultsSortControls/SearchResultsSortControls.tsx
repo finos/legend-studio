@@ -18,6 +18,7 @@ import { observer } from 'mobx-react-lite';
 import {
   CheckIcon,
   clsx,
+  TableIcon,
   ViewHeadlineIcon,
   WindowIcon,
 } from '@finos/legend-art';
@@ -40,17 +41,33 @@ export const SearchResultsSortControls: React.FC<{
   viewMode: SearchResultsViewMode;
   onTileViewClick: () => void;
   onListViewClick: () => void;
+  /** The grid toggle is only offered when this is provided. */
+  onGridViewClick?: (() => void) | undefined;
   sort: DataProductSort;
   onSortChange: (sort: DataProductSort) => void;
 }> = observer(
-  ({ viewMode, onTileViewClick, onListViewClick, sort, onSortChange }) => (
+  ({
+    viewMode,
+    onTileViewClick,
+    onListViewClick,
+    onGridViewClick,
+    sort,
+    onSortChange,
+  }) => (
     <div className="legend-marketplace-search-results__sort-bar__controls">
-      <div className="legend-marketplace-search-results__view-toggle">
+      <div
+        className={clsx('legend-marketplace-search-results__view-toggle', {
+          'legend-marketplace-search-results__view-toggle--three':
+            onGridViewClick !== undefined,
+        })}
+      >
         <div
           className={clsx(
             'legend-marketplace-search-results__view-toggle__slider',
             viewMode === SearchResultsViewMode.LIST &&
               'legend-marketplace-search-results__view-toggle__slider--right',
+            viewMode === SearchResultsViewMode.GRID &&
+              'legend-marketplace-search-results__view-toggle__slider--far-right',
           )}
         />
         <IconButton
@@ -77,6 +94,20 @@ export const SearchResultsSortControls: React.FC<{
         >
           <ViewHeadlineIcon />
         </IconButton>
+        {onGridViewClick && (
+          <IconButton
+            className={clsx(
+              'legend-marketplace-search-results__view-toggle__btn',
+              viewMode === SearchResultsViewMode.GRID &&
+                'legend-marketplace-search-results__view-toggle__btn--active',
+            )}
+            onClick={onGridViewClick}
+            title="Grid View"
+            size="small"
+          >
+            <TableIcon />
+          </IconButton>
+        )}
       </div>
       <span className="legend-marketplace-search-results__sort-bar__controls-divider" />
       <FormControl>

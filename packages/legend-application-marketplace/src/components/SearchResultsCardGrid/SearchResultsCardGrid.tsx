@@ -25,6 +25,10 @@ import { SearchResultsViewMode } from '../../stores/lakehouse/LegendMarketplaceS
 import { LakehouseProductCard } from '../LakehouseProductCard/LakehouseProductCard.js';
 import { LakehouseProductListItem } from '../LakehouseProductCard/LakehouseProductListItem.js';
 import type { ProductCardState } from '../../stores/lakehouse/dataProducts/ProductCardState.js';
+import {
+  LakehouseProductGridView,
+  type LakehouseProductGridVariant,
+} from '../LakehouseProductCard/LakehouseProductGridView.js';
 import { PaginationControls } from '../Pagination/PaginationControls.js';
 import type { LakehouseProductIdsDisplay } from '../LakehouseProductCard/LakehouseProductIds.js';
 
@@ -53,6 +57,8 @@ export const SearchResultsCardGrid: React.FC<{
    * DID is the query. Only the Lakehouse Access page asks for it.
    */
   productIds?: LakehouseProductIdsDisplay | undefined;
+  /** The columns of the grid view; the Lakehouse ones unless told otherwise. */
+  gridVariant?: LakehouseProductGridVariant | undefined;
 }> = observer(
   ({
     isLoading,
@@ -67,6 +73,7 @@ export const SearchResultsCardGrid: React.FC<{
     onPageChange,
     onItemsPerPageChange,
     productIds,
+    gridVariant,
   }) => {
     if (isLoading) {
       return (
@@ -131,6 +138,13 @@ export const SearchResultsCardGrid: React.FC<{
               />
             ))}
           </div>
+        )}
+        {viewMode === SearchResultsViewMode.GRID && (
+          <LakehouseProductGridView
+            products={products ?? []}
+            onRowClick={onProductCardClick}
+            variant={gridVariant}
+          />
         )}
         {canShowAll && (
           <div className="marketplace-lakehouse-search-results__show-all-container">

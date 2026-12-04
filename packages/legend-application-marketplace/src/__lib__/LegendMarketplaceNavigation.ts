@@ -45,6 +45,11 @@ export enum LEGEND_MARKETPLACE_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
 export enum LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
   QUERY = 'query',
   USE_PRODUCER_SEARCH = 'useProducerSearch',
+  VIEW = 'view',
+  // the filters below are comma-separated lists
+  SOURCE = 'source',
+  ACCESS = 'access',
+  TAXONOMY = 'taxonomy',
 }
 
 export enum LEGEND_MARKETPLACE_FIELD_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
@@ -53,6 +58,11 @@ export enum LEGEND_MARKETPLACE_FIELD_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
 
 export enum LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
   QUERY = 'query',
+  VIEW = 'view',
+  // the filters below are comma-separated lists
+  SOURCE = 'source',
+  ACCESS = 'access',
+  DEPLOYMENT_ID = 'deploymentId',
 }
 
 export enum LEGEND_MARKETPLACE_ENTITLEMENTS_QUERY_PARAM_TOKEN {

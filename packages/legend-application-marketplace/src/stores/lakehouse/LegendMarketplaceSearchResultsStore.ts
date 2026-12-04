@@ -138,7 +138,53 @@ export const SOURCE_FILTER_COUNT_KEY: Record<
 export enum SearchResultsViewMode {
   TILE = 'tile',
   LIST = 'list',
+  GRID = 'grid',
 }
+
+export const DEFAULT_ITEMS_PER_PAGE = 12;
+/** The grid view shows three times as many products per page as the tile/list views. */
+export const GRID_VIEW_ITEMS_PER_PAGE = DEFAULT_ITEMS_PER_PAGE * 3;
+
+/**
+ * The page size to use after the view mode changes: entering the grid moves to its
+ * page size, and leaving it moves back — unless the user picked some other page size.
+ */
+export const getItemsPerPageOnViewModeChange = (
+  itemsPerPage: number,
+  from: SearchResultsViewMode,
+  to: SearchResultsViewMode,
+): number => {
+  const wasGrid = from === SearchResultsViewMode.GRID;
+  const isGrid = to === SearchResultsViewMode.GRID;
+  if (isGrid && !wasGrid && itemsPerPage === DEFAULT_ITEMS_PER_PAGE) {
+    return GRID_VIEW_ITEMS_PER_PAGE;
+  }
+  if (!isGrid && wasGrid && itemsPerPage === GRID_VIEW_ITEMS_PER_PAGE) {
+    return DEFAULT_ITEMS_PER_PAGE;
+  }
+  return itemsPerPage;
+};
+
+/** The view mode a raw value (e.g. from the URL) stands for, if it is one. */
+export const parseSearchResultsViewMode = (
+  value: string | null | undefined,
+): SearchResultsViewMode | undefined =>
+  Object.values(SearchResultsViewMode).find((mode) => mode === value);
+
+/** Values of `enumType` among the raw values (e.g. from the URL), ignoring the rest. */
+export const parseEnumValues = <T extends string>(
+  enumType: Record<string, T>,
+  values: string[],
+): T[] =>
+  Object.values(enumType).filter((enumValue) => values.includes(enumValue));
+
+/** The filters as they appear in a search results page URL, as raw values. */
+export type SearchResultsFilterParams = {
+  sources: string[];
+  licenses: string[];
+  taxonomyNodeIds?: string[];
+  deploymentIds?: string[];
+};
 
 export enum SearchResultViewOption {
   DATA_SPACES = 'DataSpaces',
@@ -196,6 +242,8 @@ export class LegendMarketplaceSearchResultsStore {
   viewMode: SearchResultsViewMode;
   taxonomyTree: TaxonomyNode[] = [];
   selectedTaxonomyNodeIds: Set<string> = new Set<string>();
+  /** Taxonomy nodes restored from the URL, still to be expanded once the tree loads. */
+  private pendingTaxonomyNodeIds: string[] = [];
   selectedDataProductTypes: Set<DataProductTypeFilter> =
     new Set<DataProductTypeFilter>();
   selectedSources: Set<DataProductSourceFilter> =
@@ -210,7 +258,7 @@ export class LegendMarketplaceSearchResultsStore {
   };
 
   page = 1;
-  itemsPerPage = 12;
+  itemsPerPage = DEFAULT_ITEMS_PER_PAGE;
   totalItems = 0;
   showAllProducts = false;
   hasFilteredDataProducts = false;
@@ -238,7 +286,14 @@ export class LegendMarketplaceSearchResultsStore {
     this.viewMode =
       persistedViewMode === SearchResultsViewMode.LIST
         ? SearchResultsViewMode.LIST
-        : SearchResultsViewMode.TILE;
+        : persistedViewMode === SearchResultsViewMode.GRID
+          ? SearchResultsViewMode.GRID
+          : SearchResultsViewMode.TILE;
+    this.itemsPerPage = getItemsPerPageOnViewModeChange(
+      this.itemsPerPage,
+      SearchResultsViewMode.TILE,
+      this.viewMode,
+    );
 
     makeObservable<
       LegendMarketplaceSearchResultsStore,
@@ -284,6 +339,8 @@ export class LegendMarketplaceSearchResultsStore {
       toggleDataProductType: action,
       toggleSource: action,
       toggleLicense: action,
+      applyFilterParams: action,
+      taxonomyUrlNodeIds: computed,
       clearAllFilters: action,
       filterSortProducts: computed,
       isLoading: computed,
@@ -405,6 +462,14 @@ export class LegendMarketplaceSearchResultsStore {
   }
 
   setViewMode(viewMode: SearchResultsViewMode): void {
+    const itemsPerPage = getItemsPerPageOnViewModeChange(
+      this.itemsPerPage,
+      this.viewMode,
+      viewMode,
+    );
+    if (itemsPerPage !== this.itemsPerPage) {
+      this.setItemsPerPage(itemsPerPage);
+    }
     this.viewMode = viewMode;
     this.marketplaceBaseStore.applicationStore.settingService.persistValue(
       LEGEND_MARKETPLACE_SETTING_KEY_VIEW_MODE,
@@ -414,6 +479,7 @@ export class LegendMarketplaceSearchResultsStore {
 
   setTaxonomyTree(tree: TaxonomyNode[]): void {
     this.taxonomyTree = tree;
+    this.expandPendingTaxonomyNodes();
   }
 
   setFilterCounts(counts: FilterCounts): void {
@@ -570,7 +636,51 @@ export class LegendMarketplaceSearchResultsStore {
     );
   }
 
+  /**
+   * Restores filters from a shared URL. Values the filters don't recognize (e.g. from
+   * a stale link) are ignored.
+   */
+  applyFilterParams(params: SearchResultsFilterParams): void {
+    parseEnumValues(DataProductSourceFilter, params.sources).forEach((value) =>
+      this.selectedSources.add(value),
+    );
+    parseEnumValues(DataProductLicenseFilter, params.licenses).forEach(
+      (value) => this.selectedLicenses.add(value),
+    );
+    params.taxonomyNodeIds?.forEach((id) => {
+      this.selectedTaxonomyNodeIds.add(id);
+      this.pendingTaxonomyNodeIds.push(id);
+    });
+    this.expandPendingTaxonomyNodes();
+  }
+
+  /**
+   * The URL only holds the nodes the search filters on (a selected node stands for its
+   * whole subtree), so restoring them has to select the subtrees and ancestors the way
+   * a click would, which takes the tree: do it as soon as the tree is there.
+   */
+  private expandPendingTaxonomyNodes(): void {
+    if (
+      this.taxonomyTree.length === 0 ||
+      this.pendingTaxonomyNodeIds.length === 0
+    ) {
+      return;
+    }
+    const pendingIds = this.pendingTaxonomyNodeIds;
+    this.pendingTaxonomyNodeIds = [];
+    pendingIds.forEach((id) => this.selectTaxonomyNode(id));
+  }
+
+  /**
+   * The taxonomy nodes to keep in the page URL: just the ones the search filters on,
+   * not every node selected under or above them, which would make the URL huge.
+   */
+  get taxonomyUrlNodeIds(): string[] {
+    return this.computeFilterNodeIds();
+  }
+
   clearAllFilters(): void {
+    this.pendingTaxonomyNodeIds = [];
     this.selectedDataProductTypes.clear();
     this.selectedSources.clear();
     this.selectedLicenses.clear();
