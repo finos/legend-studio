@@ -1,5 +1,7 @@
 # @finos/legend-extension-store-service-store
 
+## 2.0.530
+
 ## 2.0.529
 
 ## 2.0.528

@@ -1,5 +1,7 @@
 # @finos/legend-extension-store-relational
 
+## 0.0.602
+
 ## 0.0.601
 
 ## 0.0.600
