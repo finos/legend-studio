@@ -1,5 +1,7 @@
 # @finos/legend-application-studio-bootstrap
 
+## 13.292.0
+
 ## 13.291.0
 
 ## 13.290.0
