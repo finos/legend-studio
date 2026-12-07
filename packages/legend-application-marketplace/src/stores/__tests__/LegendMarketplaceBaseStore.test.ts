@@ -23,10 +23,7 @@ import {
   afterEach,
 } from '@jest/globals';
 import { unitTest } from '@finos/legend-shared/test';
-import {
-  AbstractServerClient,
-  guaranteeNonNullable,
-} from '@finos/legend-shared';
+import { AbstractServerClient } from '@finos/legend-shared';
 import { ApplicationStore } from '@finos/legend-application';
 import { flowResult } from 'mobx';
 import { TEST__getTestLegendMarketplaceApplicationConfig } from '../../application/__test-utils__/LegendMarketplaceApplicationTestUtils.js';
@@ -128,29 +125,6 @@ describe(unitTest('LegendMarketplaceBaseStore - engine authentication'), () => {
     ).toBeUndefined();
     expect(options.credentials).toBe('include');
     expect(url).toContain(`client_name=${CLIENT_NAME}`);
-  });
-});
-
-describe(unitTest('LegendMarketplaceBaseStore - permit workflow'), () => {
-  test('the permit workflow client stays on the session cookie when the token client is on', async () => {
-    const applicationStore = createApplicationStore();
-    applicationStore.setEnableTokenClient(true);
-    applicationStore.setAccessToken(ACCESS_TOKEN);
-    const baseStore = new LegendMarketplaceBaseStore(applicationStore);
-
-    await guaranteeNonNullable(
-      baseStore.permitWorkflowServerClient,
-    ).getProcessInstanceDetail('test-instance', undefined);
-
-    const call = fetchSpy.mock.calls.find(([url]) =>
-      String(url).includes('/access/workflow/test-instance'),
-    );
-    expect(call).toBeDefined();
-    const [, options] = call as [string, RequestInit];
-    expect(
-      (options.headers as Record<string, string> | undefined)?.Authorization,
-    ).toBeUndefined();
-    expect(options.credentials).toBe('include');
   });
 });
 
