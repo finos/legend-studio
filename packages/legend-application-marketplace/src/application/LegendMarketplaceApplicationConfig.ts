@@ -146,6 +146,7 @@ export interface LegendMarketplaceApplicationConfigurationData
     platformUrl?: string;
     workflowUrl: string;
     permitWorkflowUrl?: string;
+    permitWorkflowClientName?: string;
     entitlements: {
       applicationDirectoryUrl: string;
       applicationIDUrl: string;
@@ -241,6 +242,7 @@ export class LegendMarketplaceApplicationConfig extends LegendApplicationConfig 
   readonly lakehousePlatformUrl: string;
   readonly lakehouseWorkflowServerUrl: string;
   readonly lakehousePermitWorkflowServerUrl: string | undefined;
+  readonly lakehousePermitWorkflowClientName: string | undefined;
   readonly lakehouseEntitlementsConfig:
     | LegendLakehouseEntitlementsConfig
     | undefined;
@@ -420,6 +422,8 @@ export class LegendMarketplaceApplicationConfig extends LegendApplicationConfig 
           input.configData.lakehouse.permitWorkflowUrl,
         )
       : undefined;
+    this.lakehousePermitWorkflowClientName =
+      input.configData.lakehouse.permitWorkflowClientName;
     this.lakehouseEntitlementsConfig = new LegendLakehouseEntitlementsConfig(
       guaranteeNonEmptyString(
         input.configData.lakehouse.entitlements.applicationDirectoryUrl,

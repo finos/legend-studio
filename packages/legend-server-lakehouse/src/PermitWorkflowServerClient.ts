@@ -31,6 +31,7 @@ import type {
 export interface PermitWorkflowServerClientConfig extends ServerClientConfig {
   authBaseUrl: string;
   workflowBaseUrl: string;
+  workflowClientName?: string | undefined;
 }
 
 // -------------------------------- Client --------------------------------
@@ -38,6 +39,7 @@ export interface PermitWorkflowServerClientConfig extends ServerClientConfig {
 export class PermitWorkflowServerClient extends AbstractServerClient {
   private readonly authBaseUrl: string;
   private readonly workflowBaseUrl: string;
+  private readonly workflowClientName: string | undefined;
 
   constructor(config: PermitWorkflowServerClientConfig) {
     super({
@@ -46,7 +48,15 @@ export class PermitWorkflowServerClient extends AbstractServerClient {
     });
     this.authBaseUrl = config.authBaseUrl;
     this.workflowBaseUrl = config.workflowBaseUrl;
+    this.workflowClientName = config.workflowClientName;
   }
+
+  private readonly _workflowParameters = ():
+    | { client_name: string }
+    | undefined =>
+    this.workflowClientName
+      ? { client_name: this.workflowClientName }
+      : undefined;
 
   private readonly _authToken = (token?: string) =>
     this.buildAuthorizationHeader(token);
@@ -102,6 +112,7 @@ export class PermitWorkflowServerClient extends AbstractServerClient {
       `${this._workflow()}/${encodeURIComponent(instanceId)}`,
       {},
       this._authToken(token),
+      this._workflowParameters(),
     );
 
   performTaskAction = (
@@ -116,5 +127,6 @@ export class PermitWorkflowServerClient extends AbstractServerClient {
       { comment },
       undefined,
       this._authToken(token),
+      this._workflowParameters(),
     );
 }
