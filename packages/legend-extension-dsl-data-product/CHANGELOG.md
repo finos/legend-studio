@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-data-product
 
+## 0.2.20
+
 ## 0.2.19
 
 ### Patch Changes

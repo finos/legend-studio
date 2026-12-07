@@ -1,5 +1,7 @@
 # @finos/legend-extension-assortment
 
+## 0.0.508
+
 ## 0.0.507
 
 ## 0.0.506

@@ -1,5 +1,7 @@
 # @finos/legend-application-repl-deployment
 
+## 13.293.0
+
 ## 13.292.0
 
 ## 13.291.0

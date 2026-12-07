@@ -1,5 +1,11 @@
 # @finos/legend-application-marketplace
 
+## 0.5.29
+
+### Patch Changes
+
+- [#6014](https://github.com/finos/legend-studio/pull/6014) [`6620117`](https://github.com/finos/legend-studio/commit/6620117cff5b709c885de77958f33bf9c91368fb) ([@TharunRajeev](https://github.com/TharunRajeev)) - Send a configurable `client_name` (`lakehouse.permitWorkflowClientName`) on permit workflow service requests so the query-server proxy validates the Bearer token instead of falling back to a session-cookie client.
+
 ## 0.5.28
 
 ## 0.5.27

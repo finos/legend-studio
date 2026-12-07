@@ -1,5 +1,7 @@
 # @finos/legend-application-data-cube
 
+## 0.7.131
+
 ## 0.7.130
 
 ## 0.7.129
