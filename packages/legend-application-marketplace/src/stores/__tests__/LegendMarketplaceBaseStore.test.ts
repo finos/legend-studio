@@ -23,9 +23,13 @@ import {
   afterEach,
 } from '@jest/globals';
 import { unitTest } from '@finos/legend-shared/test';
-import { AbstractServerClient } from '@finos/legend-shared';
+import {
+  AbstractServerClient,
+  guaranteeNonNullable,
+} from '@finos/legend-shared';
 import { ApplicationStore } from '@finos/legend-application';
 import { flowResult } from 'mobx';
+import { V1_PermitTaskAction } from '@finos/legend-graph';
 import { TEST__getTestLegendMarketplaceApplicationConfig } from '../../application/__test-utils__/LegendMarketplaceApplicationTestUtils.js';
 import { LegendMarketplacePluginManager } from '../../application/LegendMarketplacePluginManager.js';
 import {
@@ -56,6 +60,7 @@ afterEach(() => {
 const createApplicationStore = (overrides?: {
   engineClientName?: string | undefined;
   engineUseCookieAuthOnly?: boolean | undefined;
+  permitWorkflowClientName?: string | undefined;
   sdlc?: { url: string; client?: string; useCookieAuthOnly?: boolean };
 }): LegendMarketplaceApplicationStore =>
   new ApplicationStore(
@@ -125,6 +130,82 @@ describe(unitTest('LegendMarketplaceBaseStore - engine authentication'), () => {
     ).toBeUndefined();
     expect(options.credentials).toBe('include');
     expect(url).toContain(`client_name=${CLIENT_NAME}`);
+  });
+});
+
+describe(unitTest('LegendMarketplaceBaseStore - permit workflow'), () => {
+  test('the permit workflow client uses the bearer token when the token client is on', async () => {
+    const applicationStore = createApplicationStore();
+    applicationStore.setEnableTokenClient(true);
+    applicationStore.setAccessToken(ACCESS_TOKEN);
+    const baseStore = new LegendMarketplaceBaseStore(applicationStore);
+
+    await guaranteeNonNullable(
+      baseStore.permitWorkflowServerClient,
+    ).getProcessInstanceDetail('test-instance', undefined);
+
+    const call = fetchSpy.mock.calls.find(([url]) =>
+      String(url).includes('/access/workflow/test-instance'),
+    );
+    expect(call).toBeDefined();
+    const [, options] = call as [string, RequestInit];
+    expect(
+      (options.headers as Record<string, string> | undefined)?.Authorization,
+    ).toBe(`Bearer ${ACCESS_TOKEN}`);
+    expect(options.credentials).toBe('omit');
+  });
+
+  test('workflow service requests carry client_name when it is configured', async () => {
+    const baseStore = new LegendMarketplaceBaseStore(
+      createApplicationStore({ permitWorkflowClientName: CLIENT_NAME }),
+    );
+    const client = guaranteeNonNullable(baseStore.permitWorkflowServerClient);
+
+    await client.getProcessInstanceDetail('test-instance', ACCESS_TOKEN);
+    await client.performTaskAction(
+      'test-instance',
+      'test-task',
+      V1_PermitTaskAction.APPROVE,
+      'ok',
+      ACCESS_TOKEN,
+    );
+
+    const workflowUrls = fetchSpy.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/access/workflow/test-instance'));
+    expect(workflowUrls).toHaveLength(2);
+    workflowUrls.forEach((url) =>
+      expect(url).toContain(`client_name=${CLIENT_NAME}`),
+    );
+  });
+
+  test('workflow service requests omit client_name when it is not configured', async () => {
+    const baseStore = new LegendMarketplaceBaseStore(createApplicationStore());
+
+    await guaranteeNonNullable(
+      baseStore.permitWorkflowServerClient,
+    ).getProcessInstanceDetail('test-instance', ACCESS_TOKEN);
+
+    const call = fetchSpy.mock.calls.find(([url]) =>
+      String(url).includes('/access/workflow/test-instance'),
+    );
+    expect(String(call?.[0])).not.toContain('client_name');
+  });
+
+  test('requests to the auth server do not carry the workflow client_name', async () => {
+    const baseStore = new LegendMarketplaceBaseStore(
+      createApplicationStore({ permitWorkflowClientName: CLIENT_NAME }),
+    );
+
+    await guaranteeNonNullable(
+      baseStore.permitWorkflowServerClient,
+    ).getDataRequestWithWorkflow('request-1', ACCESS_TOKEN);
+
+    const call = fetchSpy.mock.calls.find(([url]) =>
+      String(url).includes('/datarequests/request-1'),
+    );
+    expect(call).toBeDefined();
+    expect(String(call?.[0])).not.toContain('client_name');
   });
 });
 

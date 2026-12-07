@@ -222,6 +222,8 @@ export class LegendMarketplaceBaseStore {
         authBaseUrl: this.applicationStore.config.lakehouseServerUrl,
         workflowBaseUrl:
           this.applicationStore.config.lakehousePermitWorkflowServerUrl,
+        workflowClientName:
+          this.applicationStore.config.lakehousePermitWorkflowClientName,
       });
       this.permitWorkflowServerClient.setTracerService(
         this.applicationStore.tracerService,

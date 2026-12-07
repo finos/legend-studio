@@ -114,12 +114,20 @@ export const TEST__getTestLegendMarketplaceApplicationConfig = (overrides?: {
   adjacentEnvUrl?: string | undefined;
   engineClientName?: string | undefined;
   engineUseCookieAuthOnly?: boolean | undefined;
+  permitWorkflowClientName?: string | undefined;
   sdlc?: LegendMarketplaceApplicationConfigurationData['sdlc'];
 }): LegendMarketplaceApplicationConfig => {
+  const lakehouseConfig = guaranteeNonNullable(TEST_DATA__appConfig.lakehouse);
   const config = new LegendMarketplaceApplicationConfig({
     configData: {
       ...TEST_DATA__appConfig,
       ...(overrides?.sdlc ? { sdlc: overrides.sdlc } : {}),
+      lakehouse: {
+        ...lakehouseConfig,
+        ...(overrides?.permitWorkflowClientName !== undefined
+          ? { permitWorkflowClientName: overrides.permitWorkflowClientName }
+          : {}),
+      },
       engine: {
         ...TEST_DATA__appConfig.engine,
         ...(overrides?.engineClientName !== undefined
