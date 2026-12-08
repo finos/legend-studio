@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-data-space-studio
 
+## 0.2.17
+
 ## 0.2.16
 
 ## 0.2.15

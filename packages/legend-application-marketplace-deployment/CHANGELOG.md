@@ -1,5 +1,7 @@
 # @finos/legend-application-marketplace-deployment
 
+## 13.294.0
+
 ## 13.293.0
 
 ## 13.292.0

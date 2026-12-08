@@ -1,5 +1,7 @@
 # @finos/legend-query-builder
 
+## 4.19.36
+
 ## 4.19.35
 
 ## 4.19.34

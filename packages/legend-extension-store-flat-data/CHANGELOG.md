@@ -1,5 +1,7 @@
 # @finos/legend-extension-store-flat-data
 
+## 0.0.603
+
 ## 0.0.602
 
 ## 0.0.601

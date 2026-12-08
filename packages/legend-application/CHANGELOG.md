@@ -1,5 +1,11 @@
 # @finos/legend-application
 
+## 16.1.9
+
+### Patch Changes
+
+- [#6016](https://github.com/finos/legend-studio/pull/6016) [`9e07738`](https://github.com/finos/legend-studio/commit/9e07738976f22ca7b4bab0afa41ba5be9e62529b) ([@gs-gunjan](https://github.com/gs-gunjan)) - Expire the `legend-access-token` cookie instead of writing an access token that has already expired. Before, such a token was written without `max-age`, so it stayed in the browser as a session cookie and every request carrying it was rejected with a 401 until the cookie was cleared.
+
 ## 16.1.8
 
 ## 16.1.7
