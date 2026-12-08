@@ -1,5 +1,7 @@
 # @finos/legend-vscode-extension-dependencies
 
+## 4.0.342
+
 ## 4.0.341
 
 ## 4.0.340

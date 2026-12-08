@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-diagram
 
+## 8.1.291
+
 ## 8.1.290
 
 ## 8.1.289

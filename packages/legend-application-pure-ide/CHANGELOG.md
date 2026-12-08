@@ -1,5 +1,7 @@
 # @finos/legend-application-pure-ide
 
+## 8.0.511
+
 ## 8.0.510
 
 ## 8.0.509
