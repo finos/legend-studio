@@ -155,6 +155,7 @@ enum CORE_ENGINE_ACTIVITY_TRACE {
   CREATE_QUERY = 'create query',
   UPDATE_QUERY = 'update query',
   PATCH_QUERY = 'patch query',
+  INGEST_QUERY_ATTRIBUTE_ALIAS = 'ingest query attribute alias',
   DELETE_QUERY = 'delete query',
 
   CREATE_DATA_CUBE = 'create DataCube',
@@ -1145,6 +1146,24 @@ export class V1_EngineServerClient extends AbstractServerClient {
     this.deleteWithTracing(
       this.getTraceData(CORE_ENGINE_ACTIVITY_TRACE.DELETE_QUERY),
       this._query(queryId),
+    );
+
+  // ------------------------------------------- Ingest Query Attribute Alias -------------------------------------------
+
+  _ingestQueryAttributeAlias = (): string =>
+    `${this.baseUrl}/metadataSemanticContext/enrich/aliases`;
+  ingestQueryAttributeAlias = (
+    query: PlainObject<V1_Query>,
+  ): Promise<PlainObject> =>
+    this.postWithTracing(
+      this.getTraceData(
+        CORE_ENGINE_ACTIVITY_TRACE.INGEST_QUERY_ATTRIBUTE_ALIAS,
+      ),
+      this._ingestQueryAttributeAlias(),
+      query,
+      // keep the request alive across the page navigation that follows a
+      // query being created
+      { keepalive: true },
     );
 
   // ------------------------------------------- DataCube -------------------------------------------

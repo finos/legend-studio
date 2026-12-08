@@ -317,6 +317,36 @@ export class LegendQueryTelemetryHelper {
     service.logEvent(LEGEND_QUERY_APP_EVENT.UPDATE_QUERY__FAILURE, data);
   }
 
+  static logEvent_QueryAttributeAliasEnrichmentLaunched(
+    service: TelemetryService,
+    data: Query_TelemetryData,
+  ): void {
+    service.logEvent(
+      LEGEND_QUERY_APP_EVENT.QUERY_ATTRIBUTE_ALIAS_ENRICHMENT__LAUNCH,
+      data,
+    );
+  }
+
+  static logEvent_QueryAttributeAliasEnrichmentSucceeded(
+    service: TelemetryService,
+    data: Query_TelemetryData,
+  ): void {
+    service.logEvent(
+      LEGEND_QUERY_APP_EVENT.QUERY_ATTRIBUTE_ALIAS_ENRICHMENT__SUCCESS,
+      data,
+    );
+  }
+
+  static logEvent_QueryAttributeAliasEnrichmentFailed(
+    service: TelemetryService,
+    data: QueryLifecycleFailure_TelemetryData,
+  ): void {
+    service.logEvent(
+      LEGEND_QUERY_APP_EVENT.QUERY_ATTRIBUTE_ALIAS_ENRICHMENT__FAILURE,
+      data,
+    );
+  }
+
   static logEvent_RenameQueryFailed(
     service: TelemetryService,
     data: QueryLifecycleFailure_TelemetryData,

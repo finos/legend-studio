@@ -3827,6 +3827,15 @@ export class V1_PureGraphManager extends AbstractPureGraphManager {
     );
   }
 
+  async ingestQueryAttributeAlias(
+    query: Query,
+    originalVersionId: string,
+  ): Promise<void> {
+    const protocol = V1_transformQuery(query);
+    protocol.originalVersionId = originalVersionId;
+    await this.engine.ingestQueryAttributeAlias(protocol);
+  }
+
   async updateQuery(query: Query, graph: PureModel): Promise<Query> {
     // TODO: improve abstraction so that we can get the current user ID from any abstract engine
     return V1_buildQuery(

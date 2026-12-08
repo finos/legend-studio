@@ -112,20 +112,25 @@ There is no `.success` counterpart — a successful load is reported by `query-b
 
 ### Saved query lifecycle (`@finos/legend-application-query`)
 
-| Event                               | Payload                                                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `query-editor.create-query.success` | `query` identity · extra metadata                                                                                    |
-| `query-editor.update-query.success` | `query` identity · extra metadata                                                                                    |
-| `query-editor.rename.query.success` | `query` identity                                                                                                     |
-| `query-editor.delete-query.success` | `query` identity (partial when the entry was not in the loaded list)                                                 |
-| `query-editor.create-query.failure` | `queryName` (no `query` block — see below) · `errorMessage` · `errorMessageTruncated?` · `errorName` · `httpStatus?` |
-| `query-editor.update-query.failure` | ditto                                                                                                                |
-| `query-editor.rename-query.failure` | ditto                                                                                                                |
-| `query-editor.delete-query.failure` | ditto                                                                                                                |
+| Event                                                   | Payload                                                                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `query-editor.create-query.success`                     | `query` identity · extra metadata                                                                                    |
+| `query-editor.update-query.success`                     | `query` identity · extra metadata                                                                                    |
+| `query-editor.rename.query.success`                     | `query` identity                                                                                                     |
+| `query-editor.delete-query.success`                     | `query` identity (partial when the entry was not in the loaded list)                                                 |
+| `query-editor.create-query.failure`                     | `queryName` (no `query` block — see below) · `errorMessage` · `errorMessageTruncated?` · `errorName` · `httpStatus?` |
+| `query-editor.update-query.failure`                     | ditto                                                                                                                |
+| `query-editor.rename-query.failure`                     | ditto                                                                                                                |
+| `query-editor.delete-query.failure`                     | ditto                                                                                                                |
+| `query-editor.query-attribute-alias-enrichment.launch`  | `query` identity                                                                                                     |
+| `query-editor.query-attribute-alias-enrichment.success` | `query` identity                                                                                                     |
+| `query-editor.query-attribute-alias-enrichment.failure` | `query` identity · `errorMessage` · `errorMessageTruncated?` · `errorName` · `httpStatus?`                           |
 
 These carry a `query: { id, name, groupId, artifactId, versionId }` block and **no source info**. Rename and delete fire from the query picker, where a user may act on one query while editing another — attaching the loaded builder's source info would attribute the row to the wrong query.
 
 A failed **create** carries `queryName` instead of a `query` block: the server assigns the id and the request never got that far, so there is no query to identify. Filter on the absence of `query` to find saves that never persisted.
+
+The **query attribute alias enrichment** events report the call made to the exec server after a query is created or updated, which adds the query's column names as aliases to the semantic context in Unified Search. The call is fire-and-forget and never affects the save. A failure carries the full `query` identity, since the query itself was saved, and `httpStatus` tells a missing endpoint (404) from a rejected token (403) or a bad request (400). `.launch` fires right before the call, so every attempt is reported. After a **create** the page navigates to the new query straight away, so the result of that call is usually not reported: `.success` and `.failure` are mainly emitted for updates, and a `.launch` with no result most likely comes from a create.
 
 Note `rename.query.success` has a dot where the others have a hyphen. That name is already released; the failure counterpart uses the regular `rename-query.failure` form.
 
