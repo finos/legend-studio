@@ -249,9 +249,14 @@ export class ApplicationStore<
    * Stores the OIDC access token in memory and syncs it to a browser cookie
    * (`legend-access-token`) so that HTTP clients using `credentials: 'include'`
    * automatically send it with every request.
+   *
+   * A token whose `maxAge` has already run out (e.g. an expired user restored
+   * from storage before the app signs in again) is treated as no token: the
+   * cookie is expired rather than written without `max-age`, which would make
+   * it a session cookie that keeps sending the dead token after this tab is gone.
    */
   setAccessToken(token: string | undefined, maxAge?: number): void {
-    this.accessToken = token;
+    this.accessToken = maxAge === undefined || maxAge > 0 ? token : undefined;
     this._syncAccessTokenCookie(maxAge);
   }
 
