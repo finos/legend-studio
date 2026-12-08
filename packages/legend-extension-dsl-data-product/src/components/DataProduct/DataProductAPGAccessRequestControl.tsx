@@ -344,7 +344,10 @@ export const DataProductAPGAccessRequestControl = observer(
           />
         )}
         {dataAccessRequestViewerState &&
-          dataAccessRequestViewerState.accessPointGroup === apgState.apg.id && (
+          (dataAccessRequestViewerState.accessPointGroup === apgState.apg.id ||
+            (apgState.dataRequestGuid !== undefined &&
+              dataAccessRequestViewerState.guid ===
+                apgState.dataRequestGuid)) && (
             <DataAccessRequestViewer
               open={true}
               onClose={() =>
