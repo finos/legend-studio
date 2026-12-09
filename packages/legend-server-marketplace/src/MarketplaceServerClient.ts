@@ -93,6 +93,15 @@ export interface MarketplaceServerClientConfig extends ServerClientConfig {
   subscriptionUrl: string;
 }
 
+/**
+ * Server-side ordering for the search endpoints, so that it holds across pages
+ * rather than only within the page that was returned.
+ */
+export type SearchSort = {
+  sortBy: 'relevance' | 'name' | 'vendor';
+  sortOrder: 'asc' | 'desc';
+};
+
 export class MarketplaceServerClient extends AbstractServerClient {
   subscriptionUrl: string;
   constructor(config: MarketplaceServerClientConfig) {
@@ -165,6 +174,7 @@ export class MarketplaceServerClient extends AbstractServerClient {
     pageSize: number,
     pageNumber: number,
     showAll: boolean,
+    sort?: SearchSort,
   ): Record<string, string | number | boolean | string[]> {
     return {
       query,
@@ -174,6 +184,7 @@ export class MarketplaceServerClient extends AbstractServerClient {
       page_number: pageNumber,
       include_filter_metadata: true,
       show_all: showAll,
+      ...(sort ? { sort_by: sort.sortBy, sort_order: sort.sortOrder } : {}),
     };
   }
 
@@ -217,6 +228,7 @@ export class MarketplaceServerClient extends AbstractServerClient {
     pageSize: number = 12,
     pageNumber: number = 1,
     showAll: boolean = false,
+    sort?: SearchSort,
   ): Promise<PlainObject<DataProductSearchResponse>> =>
     this.get<PlainObject<DataProductSearchResponse>>(
       `${this._search()}/dataSpaces`,
@@ -229,6 +241,7 @@ export class MarketplaceServerClient extends AbstractServerClient {
         pageSize,
         pageNumber,
         showAll,
+        sort,
       ),
     );
 
@@ -246,6 +259,7 @@ export class MarketplaceServerClient extends AbstractServerClient {
       pageSize?: number;
       pageNumber?: number;
       showAll?: boolean;
+      sort?: SearchSort;
       signal?: AbortSignal;
     },
   ): Promise<PlainObject<DataProductSearchResponse>> =>
@@ -260,6 +274,7 @@ export class MarketplaceServerClient extends AbstractServerClient {
         options?.pageSize ?? 12,
         options?.pageNumber ?? 1,
         options?.showAll ?? false,
+        options?.sort,
       ),
     );
 

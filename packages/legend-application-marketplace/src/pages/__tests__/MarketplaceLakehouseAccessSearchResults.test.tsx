@@ -891,22 +891,28 @@ describe('MarketplaceLakehouseAccessSearchResults', () => {
   });
 
   describe('Sort', () => {
-    test('selecting a sort option re-sorts the results client-side', async () => {
+    test('selecting a sort option re-searches with the sort sent to the server', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data');
 
       await screen.findByText('2 Products');
-      (
-        MOCK__baseStore.marketplaceServerClient
-          .lakehouseAccessSearch as jest.Mock
-      ).mockClear();
+      const searchMock = MOCK__baseStore.marketplaceServerClient
+        .lakehouseAccessSearch as jest.Mock;
+      searchMock.mockClear();
 
       fireEvent.mouseDown(screen.getByText('Sort'));
       fireEvent.click(screen.getByText('Name Z-A'));
 
-      // Sorting is client-side: it must not trigger another network search.
-      expect(
-        MOCK__baseStore.marketplaceServerClient.lakehouseAccessSearch,
-      ).not.toHaveBeenCalled();
+      // Sorting is server-side so that it holds across pages.
+      await waitFor(() => {
+        expect(searchMock).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({
+            pageNumber: 1,
+            sort: { sortBy: 'name', sortOrder: 'desc' },
+          }),
+        );
+      });
     });
   });
 

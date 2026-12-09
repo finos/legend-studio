@@ -249,6 +249,19 @@ export const LegendMarketplaceSearchResults =
         }
       };
 
+      // Semantic search sorts on the server, so a new sort starts over from the
+      // first page. Producer search is sorted client-side and needs no new search.
+      const handleSortChange = useCallback(
+        (sort: DataProductSort) => {
+          searchResultsStore.setSort(sort);
+          if (!searchResultsStore.useProducerSearch) {
+            searchResultsStore.setPage(1);
+            runSearch();
+          }
+        },
+        [searchResultsStore, runSearch],
+      );
+
       const handlePageChange = useCallback(
         (page: number) => {
           searchResultsStore.setPage(page);
@@ -356,9 +369,7 @@ export const LegendMarketplaceSearchResults =
                   changeViewMode(SearchResultsViewMode.GRID)
                 }
                 sort={searchResultsStore.sort}
-                onSortChange={(sort: DataProductSort) => {
-                  searchResultsStore.setSort(sort);
-                }}
+                onSortChange={handleSortChange}
               />
             </div>
           </div>
@@ -401,11 +412,16 @@ export const LegendMarketplaceSearchResults =
                   products={searchResultsStore.filterSortProducts}
                   onProductCardClick={handleProductCardClick}
                   canShowAll={
-                    searchResultsStore.isOnLastPage &&
                     !searchResultsStore.showAllProducts &&
                     !searchResultsStore.useProducerSearch &&
-                    searchResultsStore.hasFilteredDataProducts
+                    // with no results there is nothing to be "on the last page" of,
+                    // and the backend may not report filtered products, so offer
+                    // "show all" regardless
+                    (searchResultsStore.totalItems === 0 ||
+                      (searchResultsStore.isOnLastPage &&
+                        searchResultsStore.hasFilteredDataProducts))
                   }
+                  isShowingAll={searchResultsStore.showAllProducts}
                   onShowAllProducts={handleShowAllProducts}
                   itemsPerPage={searchResultsStore.itemsPerPage}
                   page={searchResultsStore.page}

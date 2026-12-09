@@ -199,6 +199,16 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
         }
       };
 
+      // Sorting happens on the server, so a new sort starts over from the first page.
+      const handleSortChange = useCallback(
+        (sort: DataProductSort) => {
+          searchResultsStore.setSort(sort);
+          searchResultsStore.setPage(1);
+          runSearch();
+        },
+        [searchResultsStore, runSearch],
+      );
+
       const handlePageChange = useCallback(
         (page: number) => {
           searchResultsStore.setPage(page);
@@ -301,9 +311,7 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
                   changeViewMode(SearchResultsViewMode.GRID)
                 }
                 sort={searchResultsStore.sort}
-                onSortChange={(sort: DataProductSort) => {
-                  searchResultsStore.setSort(sort);
-                }}
+                onSortChange={handleSortChange}
               />
             </div>
           </div>
@@ -341,10 +349,15 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
                   products={searchResultsStore.filterSortProducts}
                   onProductCardClick={handleProductCardClick}
                   canShowAll={
-                    searchResultsStore.isOnLastPage &&
                     !searchResultsStore.showAllProducts &&
-                    searchResultsStore.hasFilteredDataProducts
+                    // with no results there is nothing to be "on the last page" of,
+                    // and the backend may not report filtered products, so offer
+                    // "show all" regardless
+                    (searchResultsStore.totalItems === 0 ||
+                      (searchResultsStore.isOnLastPage &&
+                        searchResultsStore.hasFilteredDataProducts))
                   }
+                  isShowingAll={searchResultsStore.showAllProducts}
                   onShowAllProducts={handleShowAllProducts}
                   itemsPerPage={searchResultsStore.itemsPerPage}
                   page={searchResultsStore.page}

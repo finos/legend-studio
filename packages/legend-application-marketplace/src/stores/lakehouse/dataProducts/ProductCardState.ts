@@ -105,6 +105,15 @@ export class ProductCardState {
     return isNonNullable(this.searchResult.dataProductTitle);
   }
 
+  /**
+   * Whether the product is good enough to show without "show all": the backend
+   * leaves out products below its hygiene threshold unless asked to show them.
+   * A result that doesn't report it is treated as meeting it.
+   */
+  get meetsHygieneThreshold(): boolean {
+    return this.searchResult.meets_hygiene_threshold !== false;
+  }
+
   get description(): string {
     return this.searchResult.dataProductDescription ?? '';
   }

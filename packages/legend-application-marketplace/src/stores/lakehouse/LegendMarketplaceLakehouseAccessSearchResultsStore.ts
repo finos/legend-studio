@@ -53,6 +53,7 @@ import {
   parseEnumValues,
   type SourceFilterableSearchStore,
   DataProductSort,
+  toSearchSort,
   LEGEND_MARKETPLACE_SETTING_KEY_VIEW_MODE,
   SearchFilterKey,
   SearchResultsViewMode,
@@ -208,21 +209,10 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
   }
 
   get filterSortProducts(): ProductCardState[] | undefined {
-    const filtered = this.productCardStates.filter((productCardState) =>
+    // Sorting is done by the server so that it holds across pages.
+    return this.productCardStates.filter((productCardState) =>
       this.marketplaceBaseStore.envState.filterDataProduct(productCardState),
     );
-    return filtered.sort((a, b) => {
-      switch (this.sort) {
-        case DataProductSort.DEFAULT:
-          return 0;
-        case DataProductSort.NAME_ALPHABETICAL:
-          return a.title.localeCompare(b.title);
-        case DataProductSort.NAME_REVERSE_ALPHABETICAL:
-          return b.title.localeCompare(a.title);
-        default:
-          return 0;
-      }
-    });
   }
 
   get isLoading(): boolean {
@@ -506,6 +496,7 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
             pageSize: this.itemsPerPage,
             pageNumber: this.page,
             showAll: this.showAllProducts,
+            sort: toSearchSort(this.sort),
             signal,
           },
         )) as PlainObject<DataProductSearchResponse>;

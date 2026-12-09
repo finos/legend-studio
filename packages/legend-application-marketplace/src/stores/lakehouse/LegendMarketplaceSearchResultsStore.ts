@@ -31,6 +31,7 @@ import {
   LakehouseSDLCDataProductSearchResultOrigin,
   type MarketplaceServerClient,
   SearchType,
+  type SearchSort,
   type TaxonomyNode,
 } from '@finos/legend-server-marketplace';
 import { ProductCardState } from './dataProducts/ProductCardState.js';
@@ -60,6 +61,18 @@ export enum DataProductSort {
   NAME_ALPHABETICAL = 'Name A-Z',
   NAME_REVERSE_ALPHABETICAL = 'Name Z-A',
 }
+
+/** The server-side ordering for a sort option. */
+export const toSearchSort = (sort: DataProductSort): SearchSort => {
+  switch (sort) {
+    case DataProductSort.NAME_ALPHABETICAL:
+      return { sortBy: 'name', sortOrder: 'asc' };
+    case DataProductSort.NAME_REVERSE_ALPHABETICAL:
+      return { sortBy: 'name', sortOrder: 'desc' };
+    default:
+      return { sortBy: 'relevance', sortOrder: 'desc' };
+  }
+};
 
 export enum DataProductTypeFilter {
   LAKEHOUSE = 'lakehouse',
@@ -390,6 +403,11 @@ export class LegendMarketplaceSearchResultsStore {
           ),
         );
       });
+    }
+    // Producer search is not paginated server-side, so it is still sorted here;
+    // semantic search results are already sorted by the server.
+    if (!this.useProducerSearch) {
+      return filtered;
     }
     return filtered.sort((a, b) => {
       switch (this.sort) {
@@ -841,6 +859,7 @@ export class LegendMarketplaceSearchResultsStore {
         this.itemsPerPage,
         this.page,
         this.showAllProducts,
+        toSearchSort(this.sort),
       );
 
       const { productCardStates, response } = processRawSearchResults(
