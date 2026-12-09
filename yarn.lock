@@ -2384,7 +2384,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.22.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     typescript: "npm:5.8.2"
@@ -2452,8 +2452,8 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     rimraf: "npm:6.0.1"
     serializr: "npm:3.0.3"
@@ -2478,7 +2478,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.22.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     typescript: "npm:5.8.2"
@@ -2535,8 +2535,8 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
@@ -2565,7 +2565,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.20.1"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.0"
     typescript: "npm:5.7.3"
@@ -2617,7 +2617,7 @@ __metadata:
     "@types/react": "npm:19.0.10"
     "@types/react-dom": "npm:19.0.4"
     cross-env: "npm:7.0.3"
-    dompurify: "npm:3.4.17"
+    dompurify: "npm:3.5.0"
     eslint: "npm:9.20.1"
     jest: "npm:29.7.0"
     mobx: "npm:6.13.6"
@@ -2626,9 +2626,9 @@ __metadata:
     node-diff3: "npm:3.1.2"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     react-router-dom: "npm:7.18.5"
     rimraf: "npm:6.0.1"
@@ -2656,7 +2656,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.22.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     typescript: "npm:5.8.2"
     webpack: "npm:5.98.0"
@@ -2688,9 +2688,9 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     monaco-editor: "npm:0.52.2"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -2723,7 +2723,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.22.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     typescript: "npm:5.8.2"
@@ -2792,8 +2792,8 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     reactflow: "npm:11.11.4"
     rimraf: "npm:6.0.1"
@@ -2817,7 +2817,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.22.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     tailwindcss: "npm:3.4.17"
     typescript: "npm:5.8.2"
@@ -2847,8 +2847,8 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -2886,7 +2886,7 @@ __metadata:
     cross-env: "npm:7.0.3"
     eslint: "npm:9.22.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     typescript: "npm:5.8.2"
@@ -2967,9 +2967,9 @@ __metadata:
     node-diff3: "npm:3.1.2"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
@@ -3003,10 +3003,10 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
     react-dnd-html5-backend: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     react-router: "npm:7.18.5"
     react-router-dom: "npm:7.18.5"
@@ -3057,11 +3057,11 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-colorful: "npm:5.6.1"
     react-dnd: "npm:16.0.1"
     react-dnd-html5-backend: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     react-draggable: "npm:4.4.6"
     react-icons: "npm:5.5.0"
     react-markdown: "npm:10.1.0"
@@ -3131,9 +3131,9 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3182,8 +3182,8 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     monaco-editor: "npm:0.52.2"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3268,8 +3268,8 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3298,7 +3298,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3335,7 +3335,7 @@ __metadata:
     "@types/react": "npm:19.0.10"
     "@types/react-dom": "npm:19.0.4"
     cross-env: "npm:7.0.3"
-    dompurify: "npm:3.4.17"
+    dompurify: "npm:3.5.0"
     eslint: "npm:9.20.1"
     jest: "npm:29.7.0"
     mobx: "npm:6.13.6"
@@ -3344,9 +3344,9 @@ __metadata:
     node-diff3: "npm:3.1.2"
     npm-run-all: "npm:4.1.5"
     oidc-client-ts: "npm:3.2.0"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     react-oidc-context: "npm:3.3.0"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.0"
@@ -3384,9 +3384,9 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3422,7 +3422,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
@@ -3461,8 +3461,8 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3495,9 +3495,9 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3528,9 +3528,9 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3560,7 +3560,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3595,8 +3595,8 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3627,7 +3627,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3656,7 +3656,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3687,7 +3687,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3716,7 +3716,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3747,7 +3747,7 @@ __metadata:
     mobx: "npm:6.13.6"
     mobx-react-lite: "npm:4.1.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     serializr: "npm:3.0.3"
@@ -3851,9 +3851,9 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     monaco-editor: "npm:0.52.2"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
     typescript: "npm:5.8.2"
@@ -3889,8 +3889,8 @@ __metadata:
     eslint: "npm:9.22.0"
     jest: "npm:29.7.0"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
-    react-dom: "npm:19.0.1"
+    react: "npm:19.0.9"
+    react-dom: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     typescript: "npm:5.8.2"
   languageName: unknown
@@ -3924,9 +3924,9 @@ __metadata:
     mobx-react-lite: "npm:4.1.0"
     monaco-editor: "npm:0.52.2"
     npm-run-all: "npm:4.1.5"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     react-dnd: "npm:16.0.1"
-    react-dom: "npm:19.0.1"
+    react-dom: "npm:19.0.9"
     reactflow: "npm:11.11.4"
     rimraf: "npm:6.0.1"
     sass: "npm:1.85.1"
@@ -4140,7 +4140,7 @@ __metadata:
     npm-run-all: "npm:4.1.5"
     postcss: "npm:8.5.29"
     postcss-url: "npm:10.1.3"
-    react: "npm:19.0.1"
+    react: "npm:19.0.9"
     rimraf: "npm:6.0.1"
     rollup: "npm:4.59.0"
     rollup-plugin-flow: "npm:1.1.1"
@@ -9366,27 +9366,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cross-spawn@npm:^6.0.5":
-  version: 6.0.6
-  resolution: "cross-spawn@npm:6.0.6"
+"cross-spawn@npm:6.0.7":
+  version: 6.0.7
+  resolution: "cross-spawn@npm:6.0.7"
   dependencies:
     nice-try: "npm:^1.0.4"
     path-key: "npm:^2.0.1"
     semver: "npm:^5.5.0"
     shebang-command: "npm:^1.2.0"
     which: "npm:^1.2.9"
-  checksum: 10/7abf6137b23293103a22bfeaf320f2d63faae70d97ddb4b58597237501d2efdd84cdc69a30246977e0c5f68216593894d41a7f122915dd4edf448db14c74171b
+  checksum: 10/3503a57bdc22ff371b685a4fef0760182fff3c39d548db6f556495de8b45200cfc70fd422505a14a79bc76c5a0c66b031dd14ee9205c1188f04202eb6b1bfc75
   languageName: node
   linkType: hard
 
-"cross-spawn@npm:^7.0.1, cross-spawn@npm:^7.0.3, cross-spawn@npm:^7.0.5, cross-spawn@npm:^7.0.6":
-  version: 7.0.6
-  resolution: "cross-spawn@npm:7.0.6"
+"cross-spawn@npm:7.1.0":
+  version: 7.1.0
+  resolution: "cross-spawn@npm:7.1.0"
   dependencies:
     path-key: "npm:^3.1.0"
     shebang-command: "npm:^2.0.0"
     which: "npm:^2.0.1"
-  checksum: 10/0d52657d7ae36eb130999dffff1168ec348687b48dd38e2ff59992ed916c88d328cf1d07ff4a4a10bc78de5e1c23f04b306d569e42f7a2293915c081e4dfee86
+  checksum: 10/9a280f57b04820f42be1bc14092181e4e6395b2e5f980c97ca3ef45d149e35ddeaedc9ccca5febefc1730c51911ff231b03374852f9f022ed544448e240fc8c5
   languageName: node
   linkType: hard
 
@@ -10558,15 +10558,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dompurify@npm:3.4.17":
-  version: 3.4.17
-  resolution: "dompurify@npm:3.4.17"
+"dompurify@npm:3.5.0":
+  version: 3.5.0
+  resolution: "dompurify@npm:3.5.0"
   dependencies:
     "@types/trusted-types": "npm:^2.0.7"
   dependenciesMeta:
     "@types/trusted-types":
       optional: true
-  checksum: 10/ae03c068bd351d1201a24a9667cb302c65939f45a0c357edec8b84133108e19ac74f355c2d8b0f30baadadd7f0be2db300d269aa80d3ee15872712ca9ff4e1a8
+  checksum: 10/958811c76d518c10683b78c06701552f3dd5fbc3b2de0070de5ebaa14bfd7587e1e6953e8c60852b87e02ae8e84174666f165849f6940b48efc913379e856423
   languageName: node
   linkType: hard
 
@@ -16169,10 +16169,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-forge@npm:1.4.0":
-  version: 1.4.0
-  resolution: "node-forge@npm:1.4.0"
-  checksum: 10/d70fd769768e646eda73343d4d4105ccb6869315d975905a22117431c04ae5b6df6c488e34ed275b1a66b50195a09b84b5c8aeca3b8605c20605fcb8e9f109d9
+"node-forge@npm:1.4.1":
+  version: 1.4.1
+  resolution: "node-forge@npm:1.4.1"
+  checksum: 10/1fd7578cfc50c2900cbc9d5742ce273449e2ff5b57b00ec9ca4d3d931b397ffc646177749ec649cc87910fc93ceed084611f8d62b6fe727a2bfc5169f50f3f6d
   languageName: node
   linkType: hard
 
@@ -18359,14 +18359,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-dom@npm:19.0.1":
-  version: 19.0.1
-  resolution: "react-dom@npm:19.0.1"
+"react-dom@npm:19.0.9":
+  version: 19.0.9
+  resolution: "react-dom@npm:19.0.9"
   dependencies:
     scheduler: "npm:^0.25.0"
   peerDependencies:
-    react: ^19.0.1
-  checksum: 10/4cd463d0cad6a73e59f5b7746ad7d51b7c0d9db8816d8943201aab2741f20964015bec085801a7751ae35908326ae654e46d529b765604a677a3113d9aa71328
+    react: ^19.0.9
+  checksum: 10/6fce1f13aca6b679c829e34728e7bfba22b08a1144208ec79200d3a0540b8e90976a13abd4d2639df5faa24a377beea9fbd96bc5ace9a6462472a6f67ccde531
   languageName: node
   linkType: hard
 
@@ -18603,10 +18603,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react@npm:19.0.1":
-  version: 19.0.1
-  resolution: "react@npm:19.0.1"
-  checksum: 10/ad00f67ee44018e560b2577a107967b2fd7f63816425b6970c0849b3e2ae3caba6b141e9d4e2980f74a1a7621045b58f6d6e93a8af8d1048e423e1e602e92432
+"react@npm:19.0.9":
+  version: 19.0.9
+  resolution: "react@npm:19.0.9"
+  checksum: 10/6130b6aac2466a09666e70e2e9c9f8b403252799ec9f37a318a71099010137af67c990d46f263255d890346095a0109d589636c966f029152a7ec7fe91532e17
   languageName: node
   linkType: hard
 
@@ -20734,16 +20734,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^7.5.2":
-  version: 7.5.2
-  resolution: "tar@npm:7.5.2"
+"tar@npm:7.5.23":
+  version: 7.5.23
+  resolution: "tar@npm:7.5.23"
   dependencies:
     "@isaacs/fs-minipass": "npm:^4.0.0"
     chownr: "npm:^3.0.0"
     minipass: "npm:^7.1.2"
     minizlib: "npm:^3.1.0"
     yallist: "npm:^5.0.0"
-  checksum: 10/dbad9c9a07863cd1bdf8801d563b3280aa7dd0f4a6cead779ff7516d148dc80b4c04639ba732d47f91f04002f57e8c3c6573a717d649daecaac74ce71daa7ad3
+  checksum: 10/b8550890576aa494ae1e3bfa85040bb302fb592fd9c64de9972c937ee9a54b3302cac5906d4c81cc0855eabd23b8ef3d0f0d90e499d9d7bc8d17fed3aa81d4f1
   languageName: node
   linkType: hard
 
