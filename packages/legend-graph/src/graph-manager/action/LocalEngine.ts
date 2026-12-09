@@ -16,9 +16,23 @@
 
 /**
  * An engine call, named by its route below the engine's `pure/v1/` path,
- * e.g. `grammar/grammarToJson/model`
+ * e.g. `grammar/grammarToJson/model`, or, for one of
+ * `LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1`, by its path below the engine's base
+ * URL, e.g. `functionActivator/list`
  */
 export type LocalEngineRoute = string;
+
+/**
+ * The engine calls outside `pure/v1/` that can go to a local engine, by their
+ * path below the engine's base URL. Every other call outside `pure/v1/` goes
+ * to the engine server.
+ *
+ * NOTE: the current user (`server/v1/currentUser`) is not one of them: Studio
+ * uses the answer as the user's id on the engine server, e.g. to cancel the
+ * user's executions there, so it must come from that server
+ */
+export const LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1: readonly LocalEngineRoute[] =
+  ['functionActivator/list'];
 
 /**
  * An engine call as the engine server would receive it: its query parameters
