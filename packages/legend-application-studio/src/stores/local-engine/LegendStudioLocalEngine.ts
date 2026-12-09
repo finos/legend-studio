@@ -52,7 +52,7 @@ export interface LegendStudioLocalEngine {
    */
   label: string;
   /**
-   * The calls the engine answers, by route below `pure/v1/`,
+   * The calls the engine answers, by route (see `LocalEngineRoute`),
    * e.g. `grammar/grammarToJson/model`
    */
   supportedRoutes: LocalEngineRoute[];

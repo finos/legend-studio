@@ -35,9 +35,10 @@ import {
   isString,
   processResponse,
 } from '@finos/legend-shared';
-import type {
-  LocalEngineResponse,
-  LocalEngineRouter,
+import {
+  LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1,
+  type LocalEngineResponse,
+  type LocalEngineRouter,
 } from '../../../../action/LocalEngine.js';
 import type { V1_PureModelContextData } from '../model/context/V1_PureModelContextData.js';
 import type {
@@ -326,12 +327,21 @@ export class V1_EngineServerClient extends AbstractServerClient {
 
   /**
    * The route of an engine call below `pure/v1/`, e.g. `grammar/grammarToJson/model`,
-   * or `undefined` for a call outside it
+   * or of one of `LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1`, e.g. `functionActivator/list`;
+   * `undefined` for any other call
    */
   private getLocalEngineRoute(url: string): string | undefined {
-    const prefix = `${this._pure()}/`;
-    return url.startsWith(prefix)
-      ? url.substring(prefix.length).split('?')[0]
+    const purePrefix = `${this._pure()}/`;
+    if (url.startsWith(purePrefix)) {
+      return url.substring(purePrefix.length).split('?')[0];
+    }
+    const basePrefix = `${this.baseUrl}/`;
+    const route = url.startsWith(basePrefix)
+      ? url.substring(basePrefix.length).split('?')[0]
+      : undefined;
+    return route !== undefined &&
+      LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1.includes(route)
+      ? route
       : undefined;
   }
 

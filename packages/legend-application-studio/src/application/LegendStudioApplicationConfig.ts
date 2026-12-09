@@ -235,7 +235,7 @@ export interface LegendStudioApplicationConfigurationData
        */
       mode?: string;
       /**
-       * The engine calls that go local, by route below `pure/v1/`,
+       * The engine calls that go local, by route (see `LocalEngineRoute`),
        * e.g. `grammar/grammarToJson/model`. A call goes local only if it is
        * listed here and the local engine supports it.
        */

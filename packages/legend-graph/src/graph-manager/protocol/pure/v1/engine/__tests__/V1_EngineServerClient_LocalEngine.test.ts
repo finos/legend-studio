@@ -40,6 +40,7 @@ import type {
 const BASE_URL = 'http://engine.test/api';
 const PARSE_ROUTE = 'grammar/grammarToJson/model';
 const COMPOSE_ROUTE = 'grammar/jsonToGrammar/model';
+const FUNCTION_ACTIVATORS_ROUTE = 'functionActivator/list';
 const PARSER_ERROR = {
   errorType: 'PARSER',
   code: 0,
@@ -164,16 +165,40 @@ describe(unitTest('V1_EngineServerClient - local mode'), () => {
     );
   });
 
-  test('a call outside pure/v1 is never offered to the router', async () => {
+  test('the function activators, outside pure/v1, are offered by their path below the base URL', async () => {
+    const router = createRouter([FUNCTION_ACTIVATORS_ROUTE], () => ({
+      status: 200,
+      body: '[]',
+    }));
+    const result = await createClient(router).getAvailableFunctionActivators();
+
+    expect(result).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(router.calls).toEqual([
+      { route: FUNCTION_ACTIVATORS_ROUTE, request: { query: {}, body: '' } },
+    ]);
+  });
+
+  test('a call outside pure/v1 that Studio does not list is never offered to the router', async () => {
     const isLocalRoute = jest.fn(() => true);
     const router: LocalEngineRouter = {
       isLocalRoute,
       answer: () => Promise.resolve({ status: 200, body: '"local"' }),
     };
-    await createClient(router).getCurrentUserId();
+    fetchSpy.mockImplementation(() =>
+      Promise.resolve(new Response('{"fromServer":true}')),
+    );
+    const client = createClient(router);
+    await client.getCurrentUserId();
+    await client.validateFunctionActivator({});
 
     expect(isLocalRoute).not.toHaveBeenCalled();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(
+      fetchSpy.mock.calls.map((call) => String(call[0]).split('?')[0]),
+    ).toEqual([
+      `${BASE_URL}/server/v1/currentUser`,
+      `${BASE_URL}/functionActivator/validate`,
+    ]);
   });
 
   test('no answer from the router sends the call to the engine server', async () => {

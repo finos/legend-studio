@@ -16,7 +16,7 @@ Legend Studio lets a plugin contribute a **local engine**: something in the brow
 
 Studio sends every engine call through one client. Local mode cuts in there, below everything that builds requests and reads answers. So a local engine receives exactly what the engine server would receive, and Studio reads its answer exactly as it reads the server's: the same results, the same parser and compilation errors, the same source positions.
 
-A call is named by its **route** below the engine's `pure/v1/` path, for example `grammar/grammarToJson/model` (parse) or `grammar/jsonToGrammar/model` (compose).
+A call is named by its **route** below the engine's `pure/v1/` path, for example `grammar/grammarToJson/model` (parse) or `grammar/jsonToGrammar/model` (compose). A few calls outside `pure/v1/` can go local too, named by their path below the engine's base URL; Studio lists them in `LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1` (`@finos/legend-graph`): `functionActivator/list`, the function activators the editor offers. Every other call outside `pure/v1/` goes to the engine server. Among them is the current user (`server/v1/currentUser`): Studio uses that answer as the user's id on the engine server, for example to cancel the user's executions there.
 
 ```mermaid
 flowchart TD
@@ -73,7 +73,7 @@ interface LegendStudioLocalEngine {
 | `requiresWebAssemblyGC`          | Optional, `true` unless set. Whether Studio checks that the browser supports WebAssembly GC before the engine's first call. An engine that runs elsewhere, e.g. one that sends the calls to a server of its own, sets it to `false`                                                                                      |
 | `renderDevToolSettings(context)` | Optional. Fields shown under the engine in the Dev Tool panel while it is the chosen engine and local mode is on, e.g. for a credential the engine needs. Call `context.retry()` after a change that may make the engine available again. Studio calls this while it renders the panel: return an element, call no hooks |
 
-The contract has no fixed list of calls: a new call needs a route in `supportedRoutes` and in the configuration, and no change to Studio.
+The contract has no fixed list of calls below `pure/v1/`: a new call there needs a route in `supportedRoutes` and in the configuration, and no change to Studio. A call outside `pure/v1/` also needs a place in Studio's own list (see [When a call goes local](#when-a-call-goes-local)).
 
 Studio never disposes a local engine. An engine comes from a plugin, which lives as long as the page, and every editor the user opens shares it.
 
