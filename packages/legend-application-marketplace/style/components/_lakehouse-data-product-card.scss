@@ -247,6 +247,11 @@
     outline-offset: 0.2rem;
   }
 
+  &--revealed {
+    outline: 0.3rem solid var(--marketplace-revealed-ring);
+    outline-offset: 0.2rem;
+  }
+
   &:hover {
     transform: unset;
   }

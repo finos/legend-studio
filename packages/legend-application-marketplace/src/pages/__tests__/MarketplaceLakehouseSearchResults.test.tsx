@@ -197,6 +197,9 @@ const getAppliedSearchParams = (): URLSearchParams =>
     return update(params);
   }, new URLSearchParams());
 
+// The default sort, sent to the server when no other sort is selected.
+const RELEVANCE_SORT = { sortBy: 'relevance', sortOrder: 'desc' };
+
 describe('MarketplaceLakehouseSearchResults', () => {
   test('renders search box pre-filled based on URL query param', async () => {
     await setupTestComponent('data', 'prod');
@@ -811,7 +814,15 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
       expect(
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
-      ).toHaveBeenLastCalledWith('paginated', 'hybrid', [], 12, 2, false);
+      ).toHaveBeenLastCalledWith(
+        'paginated',
+        'hybrid',
+        [],
+        12,
+        2,
+        false,
+        RELEVANCE_SORT,
+      );
     });
 
     test('Selecting items per page triggers search with updated page size', async () => {
@@ -846,7 +857,15 @@ describe('MarketplaceLakehouseSearchResults', () => {
       ).toHaveBeenCalledTimes(1);
       expect(
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
-      ).toHaveBeenCalledWith('data', 'hybrid', [], 48, 1, false);
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        [],
+        48,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
     });
 
     test('Pagination controls render for producer search', async () => {
@@ -1019,6 +1038,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
         12,
         1,
         false,
+        RELEVANCE_SORT,
       );
     });
 
@@ -1100,7 +1120,15 @@ describe('MarketplaceLakehouseSearchResults', () => {
       // Search should be re-triggered with empty filters
       expect(
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
-      ).toHaveBeenCalledWith('data', 'hybrid', [], 12, 1, false);
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        [],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
 
       // "Clear all" should disappear
       expect(panel.queryByText('Clear all')).toBeNull();
@@ -1234,6 +1262,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
         12,
         expect.any(Number),
         true,
+        RELEVANCE_SORT,
       );
     });
 
@@ -1496,6 +1525,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
         12,
         1,
         false,
+        RELEVANCE_SORT,
       );
     });
 
@@ -1568,7 +1598,15 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
       expect(
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
-      ).toHaveBeenCalledWith('data', 'hybrid', ['license_to='], 12, 1, false);
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        ['license_to='],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
     });
 
     test('clear all resets license filters', async () => {
@@ -1605,7 +1643,15 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
       expect(
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
-      ).toHaveBeenCalledWith('data', 'hybrid', [], 12, 1, false);
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        [],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
     });
   });
 

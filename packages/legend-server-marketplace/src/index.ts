@@ -34,6 +34,7 @@ export * from './models/QualityLevel.js';
 export * from './models/DataProductQuality.js';
 export {
   MarketplaceServerClient,
+  type SearchSort,
   type TrendingDataProductEntry,
 } from './MarketplaceServerClient.js';
 export { TerminalAccessServerClient } from './TerminalAccessServerClient.js';

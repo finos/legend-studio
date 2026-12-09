@@ -39,8 +39,10 @@ export const LakehouseProductListItem = observer(
     onClick: (productCardState: ProductCardState) => void;
     /** Show the product's IDs under its title, marking an exact match. */
     productIds?: LakehouseProductIdsDisplay | undefined;
+    /** Highlight a product that "show all" has just added back to the results. */
+    isRevealed?: boolean | undefined;
   }): React.ReactNode => {
-    const { productCardState, onClick, productIds } = props;
+    const { productCardState, onClick, productIds, isRevealed } = props;
     const [popoverAnchorEl, setPopoverAnchorEl] =
       useState<HTMLButtonElement | null>(null);
     const { exactMatch, isTitleId } = getLakehouseProductIdsState(
@@ -122,6 +124,7 @@ export const LakehouseProductListItem = observer(
         className={clsx('marketplace-lakehouse-list-item', {
           'marketplace-lakehouse-list-item--exact-match':
             exactMatch !== undefined,
+          'marketplace-lakehouse-list-item--revealed': isRevealed,
         })}
         cardMedia={productCardState.icon ?? productCardState.displayImage}
         loadingMedia={productCardState.initState.isInProgress}
