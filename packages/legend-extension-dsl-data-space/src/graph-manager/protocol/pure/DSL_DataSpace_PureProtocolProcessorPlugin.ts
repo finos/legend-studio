@@ -29,6 +29,7 @@ import {
   V1_DataSpaceSupportCombinedInfo,
   V1_DataSpaceSupportEmail,
   V1_DataSpaceSupportFullInfo,
+  type V1_DataSpaceSupportInfo,
   V1_DataSpaceTemplateExecutable,
 } from './v1/model/packageableElements/dataSpace/V1_DSL_DataSpace_DataSpace.js';
 import {
@@ -63,6 +64,7 @@ import {
   DataSpaceSupportCombinedInfo,
   DataSpaceSupportEmail,
   DataSpaceSupportFullInfo,
+  type DataSpaceSupportInfo,
   DataSpaceDiagram,
   DataSpaceElementPointer,
   DataSpaceExecutableTemplate,
@@ -241,6 +243,31 @@ export const V1_transformDataSpaceSupportFullInfo = (
   fullInfo.emails = metamodel.emails?.map(V1_transformDataSpaceEmail);
   fullInfo.expertise = metamodel.expertise?.map(V1_transformDataSpaceExpertise);
   return fullInfo;
+};
+
+export const V1_transformDataSpaceSupportInfo = (
+  metamodel: DataSpaceSupportInfo,
+): V1_DataSpaceSupportInfo => {
+  if (metamodel instanceof DataSpaceSupportEmail) {
+    const supportEmail = new V1_DataSpaceSupportEmail();
+    supportEmail.documentationUrl = metamodel.documentationUrl;
+    supportEmail.address = metamodel.address;
+    return supportEmail;
+  } else if (metamodel instanceof DataSpaceSupportCombinedInfo) {
+    const combinedInfo = new V1_DataSpaceSupportCombinedInfo();
+    combinedInfo.documentationUrl = metamodel.documentationUrl;
+    combinedInfo.emails = metamodel.emails;
+    combinedInfo.website = metamodel.website;
+    combinedInfo.faqUrl = metamodel.faqUrl;
+    combinedInfo.supportUrl = metamodel.supportUrl;
+    return combinedInfo;
+  } else if (metamodel instanceof DataSpaceSupportFullInfo) {
+    return V1_transformDataSpaceSupportFullInfo(metamodel);
+  }
+  throw new UnsupportedOperationError(
+    `Can't transform data space support info`,
+    metamodel,
+  );
 };
 
 const V1_buildDataSpaceExecutableSampleValues = (
@@ -751,35 +778,9 @@ export class DSL_DataSpace_PureProtocolProcessorPlugin
             return diagramProtocol;
           });
           if (metamodel.supportInfo) {
-            if (metamodel.supportInfo instanceof DataSpaceSupportEmail) {
-              const supportEmail = new V1_DataSpaceSupportEmail();
-              supportEmail.documentationUrl =
-                metamodel.supportInfo.documentationUrl;
-              supportEmail.address = metamodel.supportInfo.address;
-              protocol.supportInfo = supportEmail;
-            } else if (
-              metamodel.supportInfo instanceof DataSpaceSupportCombinedInfo
-            ) {
-              const combinedInfo = new V1_DataSpaceSupportCombinedInfo();
-              combinedInfo.documentationUrl =
-                metamodel.supportInfo.documentationUrl;
-              combinedInfo.emails = metamodel.supportInfo.emails;
-              combinedInfo.website = metamodel.supportInfo.website;
-              combinedInfo.faqUrl = metamodel.supportInfo.faqUrl;
-              combinedInfo.supportUrl = metamodel.supportInfo.supportUrl;
-              protocol.supportInfo = combinedInfo;
-            } else if (
-              metamodel.supportInfo instanceof DataSpaceSupportFullInfo
-            ) {
-              protocol.supportInfo = V1_transformDataSpaceSupportFullInfo(
-                metamodel.supportInfo,
-              );
-            } else {
-              throw new UnsupportedOperationError(
-                `Can't transform data space support info`,
-                metamodel.supportInfo,
-              );
-            }
+            protocol.supportInfo = V1_transformDataSpaceSupportInfo(
+              metamodel.supportInfo,
+            );
           }
           if (metamodel.operationalMetadata) {
             const operationalMetadata = new V1_DataProductOperationalMetadata();
