@@ -211,6 +211,12 @@
     flex-wrap: wrap;
     gap: 0.6rem;
     margin-top: 0.6rem;
+
+    // MUI's small chip text is 0.8125rem, about 8px with this app's 10px root
+    .MuiChip-root {
+      height: 2.8rem;
+      font-size: 1.4rem;
+    }
   }
 
   &__empty {

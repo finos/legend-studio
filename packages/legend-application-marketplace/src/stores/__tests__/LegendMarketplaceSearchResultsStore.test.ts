@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { describe, expect, test } from '@jest/globals';
+import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { flowResult } from 'mobx';
+import { waitFor } from '@testing-library/react';
+import type { PlainObject } from '@finos/legend-shared';
+import { createSpy } from '@finos/legend-shared/test';
+import type { DataProductSearchResponse } from '@finos/legend-server-marketplace';
 import { TEST__provideMockLegendMarketplaceBaseStore } from '../../components/__test-utils__/LegendMarketplaceStoreTestUtils.js';
 import {
   LegendMarketplaceSearchResultsStore,
@@ -22,12 +27,17 @@ import {
   DataProductTypeFilter,
   DataProductSourceFilter,
   DataProductLicenseFilter,
+  SearchFilterKey,
   TAXONOMY_UNDEFINED_NODE_ID,
   SOURCE_FILTER_COUNT_KEY,
   getDataProductLicenseTooltip,
 } from '../lakehouse/LegendMarketplaceSearchResultsStore.js';
 import type { LegendMarketplaceBaseStore } from '../LegendMarketplaceBaseStore.js';
-import { mockTaxonomyTreeResponse } from '../../components/__test-utils__/TEST_DATA__LakehouseSearchResultData.js';
+import { LegendMarketplaceTelemetryHelper } from '../../__lib__/LegendMarketplaceTelemetryHelper.js';
+import {
+  mockProdSearchResultResponse,
+  mockTaxonomyTreeResponse,
+} from '../../components/__test-utils__/TEST_DATA__LakehouseSearchResultData.js';
 import {
   buildUndefinedTaxonomyNode,
   matchesUndefinedTaxonomyNode,
@@ -933,5 +943,151 @@ describe('LegendMarketplaceSearchResultsStore - taxonomy in the URL', () => {
     expect(store.taxonomyUrlNodeIds).toEqual([
       'referenceData::marketData::esg',
     ]);
+  });
+});
+
+describe('LegendMarketplaceSearchResultsStore - Topics', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  describe('removeTopic', () => {
+    test('removes a selected topic, logs it, and reports that it did', async () => {
+      const { store } = await setupStore();
+      store.addTopic('ESG');
+      const logFilter = jest.spyOn(
+        LegendMarketplaceTelemetryHelper,
+        'logEvent_ApplySearchFilter',
+      );
+
+      expect(store.removeTopic('ESG')).toBe(true);
+
+      expect(store.selectedTopics.has('ESG')).toBe(false);
+      expect(logFilter).toHaveBeenCalledTimes(1);
+      expect(logFilter).toHaveBeenCalledWith(
+        expect.anything(),
+        SearchFilterKey.TOPICS,
+        'ESG',
+        'deselect',
+        undefined,
+      );
+    });
+
+    test('is a no-op, logging nothing, for a topic that is not selected', async () => {
+      const { store } = await setupStore();
+      store.addTopic('ESG');
+      const logFilter = jest.spyOn(
+        LegendMarketplaceTelemetryHelper,
+        'logEvent_ApplySearchFilter',
+      );
+
+      expect(store.removeTopic('Credit Risk')).toBe(false);
+
+      expect(Array.from(store.selectedTopics)).toEqual(['ESG']);
+      expect(logFilter).not.toHaveBeenCalled();
+    });
+  });
+
+  test('logs applied topics under the topics filter key', async () => {
+    const { store } = await setupStore();
+    const logFilter = jest.spyOn(
+      LegendMarketplaceTelemetryHelper,
+      'logEvent_ApplySearchFilter',
+    );
+
+    store.addTopic('ESG, Credit Risk');
+
+    expect(logFilter).toHaveBeenCalledWith(
+      expect.anything(),
+      SearchFilterKey.TOPICS,
+      'ESG,Credit Risk',
+      'select',
+      undefined,
+    );
+  });
+
+  describe('taxonomy tree refresh', () => {
+    /** An empty response whose first taxonomy root count identifies it. */
+    const responseWithRootCount = (
+      count: number,
+    ): PlainObject<DataProductSearchResponse> => {
+      const response = JSON.parse(
+        JSON.stringify(mockProdSearchResultResponse),
+      ) as {
+        results: unknown[];
+        metadata: { total_count: number };
+        filters_metadata: { taxonomy_tree: { count: number }[] };
+      };
+      response.results = [];
+      response.metadata.total_count = 0;
+      const rootNode = response.filters_metadata.taxonomy_tree[0];
+      if (rootNode) {
+        rootNode.count = count;
+      }
+      return response as unknown as PlainObject<DataProductSearchResponse>;
+    };
+
+    const getRootCount = (
+      store: LegendMarketplaceSearchResultsStore,
+    ): number | undefined => store.taxonomyTree[0]?.count;
+
+    const runSearch = (store: LegendMarketplaceSearchResultsStore) =>
+      flowResult(store.executeSearch('data', false, undefined));
+
+    test('is not refreshed when the same topics are selected in a different order', async () => {
+      const { store, baseStore } = await setupStore();
+      const dataSpaceSearch = createSpy(
+        baseStore.marketplaceServerClient,
+        'dataSpaceSearch',
+      );
+
+      store.addTopic('ESG');
+      store.addTopic('Credit Risk');
+      dataSpaceSearch.mockResolvedValueOnce(responseWithRootCount(1));
+      await runSearch(store);
+      expect(getRootCount(store)).toBe(1);
+
+      store.clearAllFilters();
+      store.addTopic('Credit Risk');
+      store.addTopic('ESG');
+      dataSpaceSearch.mockResolvedValueOnce(responseWithRootCount(2));
+      await runSearch(store);
+
+      expect(getRootCount(store)).toBe(1);
+    });
+
+    test('is keyed on the topics a search was sent with, even if they change while it is in flight', async () => {
+      const { store, baseStore } = await setupStore();
+      const dataSpaceSearch = createSpy(
+        baseStore.marketplaceServerClient,
+        'dataSpaceSearch',
+      );
+      let respondToFirstSearch!: (
+        response: PlainObject<DataProductSearchResponse>,
+      ) => void;
+      dataSpaceSearch.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            respondToFirstSearch = resolve;
+          }),
+      );
+
+      store.addTopic('ESG');
+      const firstSearch = runSearch(store);
+      await waitFor(() => expect(dataSpaceSearch).toHaveBeenCalledTimes(1));
+      expect(dataSpaceSearch.mock.calls[0]?.[2]).toEqual(['topics=ESG']);
+
+      // the selection changes while the first search is in flight
+      store.addTopic('Credit Risk');
+      respondToFirstSearch(responseWithRootCount(1));
+      await firstSearch;
+      expect(getRootCount(store)).toBe(1);
+
+      // that tree is for ESG alone, so the new selection must refresh it
+      dataSpaceSearch.mockResolvedValueOnce(responseWithRootCount(2));
+      await runSearch(store);
+
+      expect(getRootCount(store)).toBe(2);
+    });
   });
 });
