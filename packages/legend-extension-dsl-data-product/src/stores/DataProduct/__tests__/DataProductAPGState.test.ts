@@ -34,7 +34,12 @@ import {
 } from '@finos/legend-application';
 import type { PlainObject } from '@finos/legend-shared';
 import { TEST__getApplicationVersionData } from '@finos/legend-application/test';
-import type { LakehouseContractServerClient } from '@finos/legend-server-lakehouse';
+import { flowResult } from 'mobx';
+import {
+  type LakehouseAccessPointGroupComputes,
+  type LakehouseContractServerClient,
+  LakehouseCompute,
+} from '@finos/legend-server-lakehouse';
 import {
   AccessPointGroupAccess,
   DataProductAPGState,
@@ -636,6 +641,181 @@ describe('DataProductAPGState', () => {
         expect.objectContaining({
           status: DSL_DATAPRODUCT_EVENT_STATUS.FAILURE,
           error: 'creation failed',
+        }),
+      );
+    });
+  });
+
+  describe('fetchComputes', () => {
+    const APG_REF = {
+      dataProductName: TEST_DATA_PRODUCT_NAME,
+      deploymentId: TEST_DEPLOYMENT_ID,
+      accessPointGroupName: TEST_APG_ID,
+    };
+
+    test('does not start a second fetch while one is in progress', async () => {
+      const state = createState();
+      let resolveFetch: (
+        value: PlainObject<LakehouseAccessPointGroupComputes>[],
+      ) => void = () => undefined;
+      const getAccessPointGroupComputes = jest.fn(
+        async () =>
+          new Promise<PlainObject<LakehouseAccessPointGroupComputes>[]>(
+            (resolve) => {
+              resolveFetch = resolve;
+            },
+          ),
+      );
+      const client = {
+        getAccessPointGroupComputes,
+      } as unknown as LakehouseContractServerClient;
+
+      const firstFetch = flowResult(state.fetchComputes(client, undefined));
+      await flowResult(state.fetchComputes(client, undefined));
+      expect(getAccessPointGroupComputes).toHaveBeenCalledTimes(1);
+      expect(state.fetchingComputesState.isInProgress).toBe(true);
+
+      resolveFetch([
+        {
+          accessPointGroup: APG_REF,
+          computeResources: [
+            {
+              computeUrn: 'urn:compute',
+              engine: 'Snowflake',
+              linked: false,
+              canLink: true,
+            },
+          ],
+        },
+      ]);
+      await firstFetch;
+      expect(state.fetchingComputesState.hasSucceeded).toBe(true);
+      expect(state.computes.map((compute) => compute.computeUrn)).toEqual([
+        'urn:compute',
+      ]);
+      expect(state.computes[0]).toBeInstanceOf(LakehouseCompute);
+      expect(getAccessPointGroupComputes).toHaveBeenCalledWith(
+        [APG_REF],
+        undefined,
+      );
+    });
+
+    test("keeps each compute's ingest server URL when the server returns one", async () => {
+      const state = createState();
+      const client = {
+        getAccessPointGroupComputes: jest.fn(async () =>
+          Promise.resolve([
+            {
+              accessPointGroup: APG_REF,
+              computeResources: [
+                {
+                  computeUrn: 'urn:compute:resolved',
+                  engine: 'Snowflake',
+                  linked: true,
+                  canLink: false,
+                  ingestServerUrl: 'https://prod-env-lakehouse.cft.gs',
+                },
+                {
+                  computeUrn: 'urn:compute:unresolved',
+                  engine: 'Snowflake',
+                  linked: true,
+                  canLink: false,
+                  ingestServerUrl: null,
+                },
+              ],
+            },
+          ]),
+        ),
+      } as unknown as LakehouseContractServerClient;
+
+      await flowResult(state.fetchComputes(client, undefined));
+
+      expect(state.computes.map((compute) => compute.ingestServerUrl)).toEqual([
+        'https://prod-env-lakehouse.cft.gs',
+        undefined,
+      ]);
+    });
+
+    test('fails with the error returned for the access point group', async () => {
+      const state = createState();
+      const client = {
+        getAccessPointGroupComputes: jest.fn(async () =>
+          Promise.resolve([
+            {
+              accessPointGroup: APG_REF,
+              error: 'Access point group not found',
+            },
+          ]),
+        ),
+      } as unknown as LakehouseContractServerClient;
+
+      await flowResult(state.fetchComputes(client, undefined));
+
+      expect(state.fetchingComputesState.hasFailed).toBe(true);
+      expect(state.fetchingComputesState.message).toBe(
+        'Access point group not found',
+      );
+      expect(state.computes).toEqual([]);
+    });
+  });
+
+  describe('linkCompute', () => {
+    const TEST_COMPUTE = LakehouseCompute.serialization.fromJson({
+      computeUrn: 'urn:compute',
+      engine: 'Snowflake',
+      linked: false,
+      canLink: true,
+    });
+
+    test('logs a success event when the compute is linked', async () => {
+      const state = createState();
+      const logEventSpy = jest.spyOn(
+        state.applicationStore.telemetryService,
+        'logEvent',
+      );
+      const client = {
+        createComputeResourceGrant: jest.fn(async () =>
+          Promise.resolve({ success: true }),
+        ),
+      } as unknown as LakehouseContractServerClient;
+
+      await flowResult(state.linkCompute(TEST_COMPUTE, client, undefined));
+
+      expect(logEventSpy).toHaveBeenCalledWith(
+        DSL_DATAPRODUCT_EVENT.LINK_COMPUTE,
+        {
+          dataProduct: TEST_DATA_PRODUCT_NAME,
+          accessPointGroup: TEST_APG_ID,
+          computeUrn: 'urn:compute',
+          engine: 'Snowflake',
+          status: DSL_DATAPRODUCT_EVENT_STATUS.SUCCESS,
+        },
+      );
+    });
+
+    test('logs a failure event with the error message', async () => {
+      const state = createState();
+      const logEventSpy = jest.spyOn(
+        state.applicationStore.telemetryService,
+        'logEvent',
+      );
+      const client = {
+        createComputeResourceGrant: jest.fn(async () =>
+          Promise.resolve({
+            success: false,
+            exceptionAsString: 'Insufficient privileges',
+          }),
+        ),
+      } as unknown as LakehouseContractServerClient;
+
+      await flowResult(state.linkCompute(TEST_COMPUTE, client, undefined));
+
+      expect(logEventSpy).toHaveBeenCalledWith(
+        DSL_DATAPRODUCT_EVENT.LINK_COMPUTE,
+        expect.objectContaining({
+          computeUrn: 'urn:compute',
+          status: DSL_DATAPRODUCT_EVENT_STATUS.FAILURE,
+          error: 'Insufficient privileges',
         }),
       );
     });

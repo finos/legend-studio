@@ -4642,8 +4642,9 @@
     }
   }
 
-  // Subscriptions Viewer ag-Grid
-  .marketplace-lakehouse-subscriptions__subscriptions-viewer__grid {
+  // Subscriptions Viewer and Manage Computes ag-Grids
+  .marketplace-lakehouse-subscriptions__subscriptions-viewer__grid,
+  .data-product-manage-computes__grid {
     &.ag-theme-balham,
     &.ag-theme-balham-dark {
       --ag-background-color: var(--color-dark-theme-bg-secondary);
@@ -4681,6 +4682,10 @@
       }
 
       .ag-row-hover {
+        background: var(--color-dark-theme-bg-tertiary);
+      }
+
+      .ag-row-selected {
         background: var(--color-dark-theme-bg-tertiary);
       }
 
