@@ -199,11 +199,11 @@ export const MarketplaceLakehouseHeader = observer(() => {
       homeUrl={LEGEND_MARKETPLACE_ROUTE_PATTERN.HOME_PAGE}
       pages={[
         {
-          title: 'DataSpaces',
+          title: 'Data Spaces',
           urlRoute: LEGEND_MARKETPLACE_ROUTE_PATTERN.DATA_SPACE_SEARCH_RESULTS,
         },
         {
-          title: 'Lakehouse Access',
+          title: 'Data Products',
           urlRoute:
             LEGEND_MARKETPLACE_ROUTE_PATTERN.LAKEHOUSE_ACCESS_SEARCH_RESULTS,
         },

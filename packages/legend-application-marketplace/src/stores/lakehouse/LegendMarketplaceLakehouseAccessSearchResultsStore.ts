@@ -38,7 +38,10 @@ import type { V1_PureGraphManager } from '@finos/legend-graph';
 import type { LegendMarketplaceBaseStore } from '../LegendMarketplaceBaseStore.js';
 import type { ProductCardState } from './dataProducts/ProductCardState.js';
 import { LEGEND_MARKETPLACE_APP_EVENT } from '../../__lib__/LegendMarketplaceAppEvent.js';
-import { LegendMarketplaceTelemetryHelper } from '../../__lib__/LegendMarketplaceTelemetryHelper.js';
+import {
+  LEGEND_MARKETPLACE_PAGE,
+  LegendMarketplaceTelemetryHelper,
+} from '../../__lib__/LegendMarketplaceTelemetryHelper.js';
 import {
   getOrCreateGraphManager,
   processRawSearchResults,
@@ -47,6 +50,7 @@ import {
   DataProductSourceFilter,
   DataProductLicenseFilter,
   type FilterCounts,
+  type SearchResultsStoreOptions,
   DEFAULT_ITEMS_PER_PAGE,
   type SearchResultsFilterParams,
   getItemsPerPageOnViewModeChange,
@@ -127,10 +131,17 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
   private readonly _graphManagerCache: {
     current: V1_PureGraphManager | undefined;
   } = { current: undefined };
+  private readonly _notifyOnSearchError: boolean;
+  private readonly _page: LEGEND_MARKETPLACE_PAGE;
 
-  constructor(marketplaceBaseStore: LegendMarketplaceBaseStore) {
+  constructor(
+    marketplaceBaseStore: LegendMarketplaceBaseStore,
+    options?: SearchResultsStoreOptions,
+  ) {
     this.marketplaceBaseStore = marketplaceBaseStore;
     this.marketplaceServerClient = marketplaceBaseStore.marketplaceServerClient;
+    this._notifyOnSearchError = options?.notifyOnSearchError ?? true;
+    this._page = options?.page ?? LEGEND_MARKETPLACE_PAGE.LAKEHOUSE_ACCESS_PAGE;
 
     const persistedViewMode =
       this.marketplaceBaseStore.applicationStore.settingService.getStringValue(
@@ -150,7 +161,11 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
 
     makeObservable<
       LegendMarketplaceLakehouseAccessSearchResultsStore,
-      '_currentFetchToken' | '_abortController' | '_graphManagerCache'
+      | '_currentFetchToken'
+      | '_abortController'
+      | '_graphManagerCache'
+      | '_notifyOnSearchError'
+      | '_page'
     >(this, {
       searchQuery: observable,
       productCardStates: observable,
@@ -168,6 +183,8 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
       _currentFetchToken: false,
       _abortController: false,
       _graphManagerCache: false,
+      _notifyOnSearchError: false,
+      _page: false,
       setSearchQuery: action,
       setProductCardStates: action,
       setSort: action,
@@ -538,6 +555,16 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
         ),
         error,
       );
+      LegendMarketplaceTelemetryHelper.logEvent_SearchFailure(
+        this.marketplaceBaseStore.applicationStore.telemetryService,
+        LEGEND_MARKETPLACE_APP_EVENT.LAKEHOUSE_ACCESS_SEARCH_FAILURE,
+        query,
+        this._page,
+        error.message,
+      );
+      if (!this._notifyOnSearchError) {
+        return;
+      }
       if (
         this.marketplaceBaseStore.applicationStore.config.options
           .showDevFeatures

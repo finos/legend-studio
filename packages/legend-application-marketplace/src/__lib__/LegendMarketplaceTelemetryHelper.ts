@@ -35,6 +35,7 @@ export enum LEGEND_MARKETPLACE_PAGE {
   HOME_PAGE = 'Home Page',
   SEARCH_RESULTS_PAGE = 'Search Results Page',
   LAKEHOUSE_ACCESS_PAGE = 'Lakehouse Access Page',
+  SEARCH_OVERVIEW_PAGE = 'Search Overview Page',
   TERMINALS_ADDONS_PAGE = 'Terminals and Add-ons Page',
   YOUR_ORDERS_PAGE = 'Your Orders Page',
   SUBSCRIPTIONS_PAGE = 'Subscriptions Page',
@@ -176,6 +177,32 @@ export class LegendMarketplaceTelemetryHelper {
       useProducerSearch,
       useFieldSearch,
       searchedFrom,
+      ...session,
+    });
+  }
+
+  /**
+   * Logs a search that failed, in the search session of the query that caused it. Each
+   * search reports under the same event name it logs the error with, so the two can be
+   * matched up.
+   *
+   * NOTE: a search that was replaced by a newer one hasn't failed, and isn't logged.
+   */
+  static logEvent_SearchFailure(
+    telemetryService: TelemetryService,
+    event:
+      | LEGEND_MARKETPLACE_APP_EVENT.DATA_SPACE_SEARCH_FAILURE
+      | LEGEND_MARKETPLACE_APP_EVENT.LAKEHOUSE_ACCESS_SEARCH_FAILURE,
+    query: string,
+    searchedFrom: LEGEND_MARKETPLACE_PAGE,
+    error: string,
+  ): void {
+    this.updateEventId();
+    const session = this.getOrCreateUserSession();
+    telemetryService.logEvent(event, {
+      query,
+      searchedFrom,
+      error,
       ...session,
     });
   }

@@ -146,6 +146,14 @@ const LegendMarketplaceFieldSearchResults = React.lazy(() =>
     default: module.LegendMarketplaceFieldSearchResults,
   })),
 );
+const LegendMarketplaceSearchOverview = React.lazy(() =>
+  import(
+    '../pages/Lakehouse/searchResults/LegendMarketplaceSearchOverview.js'
+  ).then((module) => ({
+    default: module.LegendMarketplaceSearchOverview,
+  })),
+);
+
 const LegendMarketplaceLakehouseAccessSearchResults = React.lazy(() =>
   import(
     '../pages/Lakehouse/searchResults/LegendMarketplaceLakehouseAccessSearchResults.js'
@@ -333,6 +341,12 @@ export const LegendMarketplaceWebApplicationRouter = observer(() => {
               )}
             />
             <Route
+              path={LEGEND_MARKETPLACE_ROUTE_PATTERN.SEARCH_OVERVIEW}
+              element={React.createElement(
+                useProtectedPage(LegendMarketplaceSearchOverview),
+              )}
+            />
+            <Route
               path={LEGEND_MARKETPLACE_ROUTE_PATTERN.FIELD_SEARCH_RESULTS}
               element={React.createElement(
                 useProtectedPage(LegendMarketplaceFieldSearchResults),
@@ -442,6 +456,18 @@ export const LegendMarketplaceWebApplicationRouter = observer(() => {
                 <RedirectPreservingParams
                   to={
                     LEGEND_MARKETPLACE_ROUTE_PATTERN.DATA_SPACE_SEARCH_RESULTS
+                  }
+                />
+              }
+            />
+            <Route
+              path={
+                LEGEND_MARKETPLACE_ROUTE_PATTERN.DEPRECATED_LAKEHOUSE_ACCESS_SEARCH_RESULTS
+              }
+              element={
+                <RedirectPreservingParams
+                  to={
+                    LEGEND_MARKETPLACE_ROUTE_PATTERN.LAKEHOUSE_ACCESS_SEARCH_RESULTS
                   }
                 />
               }

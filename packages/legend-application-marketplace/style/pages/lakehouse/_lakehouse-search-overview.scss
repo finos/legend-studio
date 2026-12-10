@@ -1,0 +1,175 @@
+/**
+ * Copyright (c) 2026-present, Goldman Sachs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.marketplace-search-overview {
+  // the shared results container is a row; the overview stacks its message above the columns
+  .marketplace-lakehouse-search-results__results-container {
+    flex-direction: column;
+  }
+
+  &__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3rem;
+    width: 100%;
+
+    // stack the columns on narrow screens
+    @media (width <= 960px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__column {
+    min-width: 0;
+
+    // the title and the info icon that explains it, on one line
+    &__heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    &__message {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 3rem 0;
+      color: var(--color-dark-grey-400);
+
+      // set on the text itself: a `Typography` sets its own size (1rem, i.e. 10px here),
+      // so one inherited from this container would never apply
+      &__text {
+        font-size: 1.6rem;
+      }
+    }
+
+    &__link {
+      padding: 0;
+      border: none;
+      background: none;
+      font-size: 1.5rem;
+      font-weight: 500;
+      color: var(--marketplace-link-color);
+      text-decoration: underline;
+      cursor: pointer;
+
+      &:hover {
+        text-decoration: none;
+      }
+    }
+
+    &__results-link {
+      margin-top: 2rem;
+    }
+  }
+
+  // One loading state for both columns, which are revealed together
+  &__loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 32rem;
+  }
+
+  // text for screen readers only
+  &__sr-only {
+    position: absolute;
+    width: 0.1rem;
+    height: 0.1rem;
+    margin: -0.1rem;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  &__no-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    width: 100%;
+    text-align: center;
+
+    // see `&__column__message__text`
+    &__text {
+      font-size: 1.6rem;
+    }
+  }
+}
+
+// Align the two columns' rows. The columns share one grid and each column is a subgrid of
+// it, so row N of Data Products and row N of DataSpaces are the same track: each row is as
+// tall as the taller of its two items, and the dividers line up across the page.
+//
+// Rows are: 1 the heading, then one per result, then the link to the results page. The two
+// `--search-overview-*` properties are set on the columns container from the same constant
+// that sets how many results each column asks for.
+//
+// Without subgrid support, or when the columns stack on a narrow screen, the columns stay
+// independent lists (the layout above).
+@supports (grid-template-rows: subgrid) {
+  @media (width > 960px) {
+    .marketplace-search-overview {
+      .marketplace-search-overview__columns {
+        gap: 1.2rem 3rem;
+      }
+
+      // NOTE: the column and its list each need an explicit column track. Left implicit, a
+      // track is as wide as its widest content, e.g. a result with a long one-line title,
+      // and it spills into the other column instead of truncating the title.
+      .marketplace-search-overview__column {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: subgrid;
+        grid-row: 1 / span var(--search-overview-rows);
+
+        &--data-products {
+          grid-column: 1;
+        }
+
+        &--data-spaces {
+          grid-column: 2;
+        }
+      }
+
+      // The list shares the same row tracks too. `normal` takes the grid's row gap rather
+      // than adding the list's own on top of it.
+      .marketplace-search-overview__column__list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: subgrid;
+        grid-row: 2 / span var(--search-overview-item-rows);
+        gap: normal;
+      }
+
+      // A loading indicator or message spans all the result rows, so that its height
+      // can't stretch the first row of the other column.
+      .marketplace-search-overview__column__loading,
+      .marketplace-search-overview__column__message {
+        grid-row: 2 / span var(--search-overview-item-rows);
+      }
+
+      .marketplace-search-overview__column__results-link {
+        grid-row: var(--search-overview-rows);
+        justify-self: start;
+        margin-top: 0.8rem;
+      }
+    }
+  }
+}

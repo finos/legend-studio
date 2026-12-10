@@ -77,14 +77,24 @@ const setupTestComponent = async (
   query: string | undefined,
   dataProductEnv: 'prod' | 'prod-par' | 'dev' = 'prod',
   searchResponse: PlainObject<DataProductSearchResponse> = mockLakehouseAccessSearchResultResponse,
+  // Open this URL instead, and read search params from the URL the page actually ends
+  // up on, rather than from the mock (e.g. to check what a redirect preserves).
+  fromRoute?: string,
 ) => {
   const MOCK__baseStore = await TEST__provideMockLegendMarketplaceBaseStore({
     dataProductEnv,
   });
-  mockUseSearchParams.mockReturnValue([
-    new URLSearchParams(query === undefined ? {} : { query }),
-    mockSetSearchParams,
-  ]);
+  if (fromRoute) {
+    const { useSearchParams: actualUseSearchParams } = jest.requireActual<{
+      useSearchParams: typeof useSearchParams;
+    }>('@finos/legend-application/browser');
+    mockUseSearchParams.mockImplementation(() => actualUseSearchParams());
+  } else {
+    mockUseSearchParams.mockReturnValue([
+      new URLSearchParams(query === undefined ? {} : { query }),
+      mockSetSearchParams,
+    ]);
+  }
 
   createSpy(
     MOCK__baseStore.marketplaceServerClient,
@@ -121,9 +131,10 @@ const setupTestComponent = async (
 
   const { renderResult } = await TEST__setUpMarketplaceLakehouse(
     MOCK__baseStore,
-    query === undefined
-      ? LEGEND_MARKETPLACE_ROUTE_PATTERN.LAKEHOUSE_ACCESS_SEARCH_RESULTS
-      : generateLakehouseAccessSearchResultsRoute(query),
+    fromRoute ??
+      (query === undefined
+        ? LEGEND_MARKETPLACE_ROUTE_PATTERN.LAKEHOUSE_ACCESS_SEARCH_RESULTS
+        : generateLakehouseAccessSearchResultsRoute(query)),
   );
 
   return { MOCK__baseStore, renderResult };
@@ -200,8 +211,23 @@ describe('MarketplaceLakehouseAccessSearchResults', () => {
     );
   });
 
+  test('the old Lakehouse Access URL still opens this page, with its query', async () => {
+    const { MOCK__baseStore } = await setupTestComponent(
+      undefined,
+      'prod',
+      mockLakehouseAccessSearchResultResponse,
+      '/lakehouseAccess/results?query=orders',
+    );
+
+    await screen.findByText('2 Products');
+    // the query can only have come from the URL the redirect landed on
+    expect(
+      MOCK__baseStore.marketplaceServerClient.lakehouseAccessSearch,
+    ).toHaveBeenCalledWith('orders', expect.anything(), expect.anything());
+  });
+
   test('searches with an empty query when the route carries no query param', async () => {
-    // Reaching this page from the header tab yields a bare `/lakehouseAccess/results`.
+    // Reaching this page from the header tab yields a bare `/dataProducts/results`.
     // The page must still run a search; otherwise the search action never leaves its
     // initial state and the page spins forever with no network call.
     const { MOCK__baseStore } = await setupTestComponent(undefined);

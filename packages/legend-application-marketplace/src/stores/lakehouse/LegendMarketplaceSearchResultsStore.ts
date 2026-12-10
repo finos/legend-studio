@@ -48,7 +48,10 @@ import {
 } from '@finos/legend-graph';
 import { StoredSummaryEntity, DepotScope } from '@finos/legend-server-depot';
 import { LEGEND_MARKETPLACE_APP_EVENT } from '../../__lib__/LegendMarketplaceAppEvent.js';
-import { LegendMarketplaceTelemetryHelper } from '../../__lib__/LegendMarketplaceTelemetryHelper.js';
+import {
+  LEGEND_MARKETPLACE_PAGE,
+  LegendMarketplaceTelemetryHelper,
+} from '../../__lib__/LegendMarketplaceTelemetryHelper.js';
 import {
   getOrCreateGraphManager,
   processRawSearchResults,
@@ -200,12 +203,27 @@ export type SearchResultsFilterParams = {
 };
 
 export enum SearchResultViewOption {
-  DATA_SPACES = 'DataSpaces',
+  DATA_SPACES = 'Data Spaces',
   DATA_FIELDS = 'Data Fields',
 }
 
 export const LEGEND_MARKETPLACE_SETTING_KEY_VIEW_MODE =
   'marketplace.search-results.viewMode';
+
+export interface SearchResultsStoreOptions {
+  /**
+   * Whether a failed search raises a notification. Defaults to `true`. A page that
+   * shows the failure inline (e.g. one column of the search overview page) turns it
+   * off, so one failing column doesn't raise a page-wide error.
+   */
+  notifyOnSearchError?: boolean;
+  /**
+   * The page the store's searches are made from, which a failed search is reported
+   * against. Defaults to the store's own results page; the search overview page, which
+   * shows a column of each, sets its own.
+   */
+  page?: LEGEND_MARKETPLACE_PAGE;
+}
 
 /**
  * The subset of a search results store that {@link SourceFilterSection} (the "Source"
@@ -287,10 +305,22 @@ export class LegendMarketplaceSearchResultsStore {
   private readonly _graphManagerCache: {
     current: V1_PureGraphManager | undefined;
   } = { current: undefined };
+  private readonly _notifyOnSearchError: boolean;
+  private readonly _page: LEGEND_MARKETPLACE_PAGE;
+  /**
+   * Bumped on every semantic search, so that a slower, older search can't overwrite
+   * the results of a newer one when it finally resolves.
+   */
+  private _currentSemanticSearchToken = 0;
 
-  constructor(marketplaceBaseStore: LegendMarketplaceBaseStore) {
+  constructor(
+    marketplaceBaseStore: LegendMarketplaceBaseStore,
+    options?: SearchResultsStoreOptions,
+  ) {
     this.marketplaceBaseStore = marketplaceBaseStore;
     this.marketplaceServerClient = marketplaceBaseStore.marketplaceServerClient;
+    this._notifyOnSearchError = options?.notifyOnSearchError ?? true;
+    this._page = options?.page ?? LEGEND_MARKETPLACE_PAGE.SEARCH_RESULTS_PAGE;
 
     const persistedViewMode =
       this.marketplaceBaseStore.applicationStore.settingService.getStringValue(
@@ -310,7 +340,11 @@ export class LegendMarketplaceSearchResultsStore {
 
     makeObservable<
       LegendMarketplaceSearchResultsStore,
-      '_lastTaxonomyQueryKey' | '_graphManagerCache'
+      | '_lastTaxonomyQueryKey'
+      | '_graphManagerCache'
+      | '_notifyOnSearchError'
+      | '_page'
+      | '_currentSemanticSearchToken'
     >(this, {
       searchQuery: observable,
       useProducerSearch: observable,
@@ -327,6 +361,9 @@ export class LegendMarketplaceSearchResultsStore {
       filterCounts: observable,
       _lastTaxonomyQueryKey: false,
       _graphManagerCache: false,
+      _notifyOnSearchError: false,
+      _page: false,
+      _currentSemanticSearchToken: false,
       setSearchQuery: action,
       setUseProducerSearch: action,
       page: observable,
@@ -803,6 +840,11 @@ export class LegendMarketplaceSearchResultsStore {
     useProducerSearch: boolean,
     token: string | undefined,
   ): GeneratorFn<void> {
+    // Taken before any await, so tokens follow the order searches were started in.
+    const searchToken = ++this._currentSemanticSearchToken;
+    if (!useProducerSearch) {
+      this.executingSemanticSearchState.inProgress();
+    }
     try {
       this.setSemanticSearchProductCardStates([]);
       this.setProducerSearchDataProductCardStates([]);
@@ -814,6 +856,10 @@ export class LegendMarketplaceSearchResultsStore {
         this.marketplaceBaseStore,
         this._graphManagerCache,
       );
+      // a newer search started during setup: skip a request it would only throw away
+      if (searchToken !== this._currentSemanticSearchToken) {
+        return;
+      }
 
       if (useProducerSearch) {
         yield this.executeProducerSearch(query, graphManager, token);
@@ -823,10 +869,35 @@ export class LegendMarketplaceSearchResultsStore {
           graphManager,
           token,
           searchFilters,
+          searchToken,
         );
       }
     } catch (error) {
+      if (searchToken !== this._currentSemanticSearchToken) {
+        return;
+      }
       assertErrorThrown(error);
+      if (!useProducerSearch) {
+        // A failure before the search itself started (e.g. while setting up the graph
+        // manager) would otherwise leave it loading forever.
+        this.executingSemanticSearchState.fail();
+      }
+      // Logged even when the error isn't notified (e.g. on the search overview, which
+      // shows it in the column instead), so that the failure is never silent.
+      this.marketplaceBaseStore.applicationStore.logService.error(
+        LogEvent.create(LEGEND_MARKETPLACE_APP_EVENT.DATA_SPACE_SEARCH_FAILURE),
+        error,
+      );
+      LegendMarketplaceTelemetryHelper.logEvent_SearchFailure(
+        this.marketplaceBaseStore.applicationStore.telemetryService,
+        LEGEND_MARKETPLACE_APP_EVENT.DATA_SPACE_SEARCH_FAILURE,
+        query,
+        this._page,
+        error.message,
+      );
+      if (!this._notifyOnSearchError) {
+        return;
+      }
       if (
         this.marketplaceBaseStore.applicationStore.config.options
           .showDevFeatures
@@ -847,10 +918,9 @@ export class LegendMarketplaceSearchResultsStore {
     query: string,
     graphManager: V1_PureGraphManager,
     token: string | undefined,
-    filters: string[] = [],
+    filters: string[],
+    searchToken: number,
   ): Promise<void> {
-    this.executingSemanticSearchState.inProgress();
-
     try {
       const rawResults = await this.marketplaceServerClient.dataSpaceSearch(
         query,
@@ -861,6 +931,10 @@ export class LegendMarketplaceSearchResultsStore {
         this.showAllProducts,
         toSearchSort(this.sort),
       );
+
+      if (searchToken !== this._currentSemanticSearchToken) {
+        return;
+      }
 
       const { productCardStates, response } = processRawSearchResults(
         this.marketplaceBaseStore,
@@ -891,6 +965,9 @@ export class LegendMarketplaceSearchResultsStore {
       });
       this.executingSemanticSearchState.pass();
     } catch (error) {
+      if (searchToken !== this._currentSemanticSearchToken) {
+        return;
+      }
       this.executingSemanticSearchState.fail();
       throw error;
     }

@@ -37,17 +37,17 @@ export enum MarketplaceSearchMode {
 }
 
 /**
- * Shared copy explaining the Data Product -> Lakehouse Access rename, shown on both
- * the DataSpaces search results page and the dedicated Lakehouse Access tab so the
- * two pages don't drift into two independently-edited versions of the same story.
+ * Shared copy explaining that Data Products have their own tab, shown on both the
+ * DataSpaces search results page and the dedicated Data Products tab so the two
+ * pages don't drift into two independently-edited versions of the same story.
  */
 export const LAKEHOUSE_ACCESS_TAB_INTRO_BANNER_TEXT =
-  'This is the home for Data Products — the same entitled, Lakehouse-scoped API surface, with its own search tab and dedicated filtering. DataSpaces now live exclusively under the DataSpaces tab.';
+  'This is the home for Data Products — the same entitled, Lakehouse-scoped API surface, with its own search tab and dedicated filtering. Data Spaces now live exclusively under the Data Spaces tab.';
 
 /**
- * Rendered on the DataSpaces search results page with a hyperlink to the Lakehouse
- * Access tab appended after it, so this deliberately doesn't end with a period or
+ * Rendered on the DataSpaces search results page with a hyperlink to the Data
+ * Products tab appended after it, so this deliberately doesn't end with a period or
  * name the tab itself.
  */
 export const DATA_SPACES_LAKEHOUSE_ACCESS_INTRO_BANNER_TEXT =
-  "This tab now shows DataSpaces only (the firm's data-domain artifact for business concepts). Looking for Lakehouse Data Products? Head over to the";
+  "This tab now shows Data Spaces only (the firm's data-domain artifact for business concepts). Looking for Lakehouse Data Products? Head over to the";

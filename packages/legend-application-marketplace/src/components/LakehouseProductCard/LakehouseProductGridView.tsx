@@ -67,7 +67,7 @@ const ProductNameCellRenderer = (
   const pageName =
     data.searchResult.dataProductDetails instanceof
     LegacyDataProductSearchResultDetails
-      ? 'DataSpace'
+      ? 'Data Space'
       : 'data product';
   return (
     <Tooltip title={`Open ${pageName} page`} placement="top" arrow={true}>
@@ -204,7 +204,7 @@ const getColumnDefs = (
   const title: DataGridColumnDefinition<ProductCardState> = {
     ...column(
       variant === LakehouseProductGridVariant.DATASPACE
-        ? 'DataSpace Name'
+        ? 'Data Space Name'
         : 'Data Product Name',
       'title',
       (p) => p.title,
