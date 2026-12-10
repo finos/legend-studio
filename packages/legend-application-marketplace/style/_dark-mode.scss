@@ -3918,6 +3918,14 @@
     background: var(--color-dark-theme-bg-primary);
     color: var(--color-dark-theme-text-primary);
 
+    &__topics__label {
+      color: var(--color-dark-theme-text-primary);
+    }
+
+    &__topics__item {
+      color: var(--color-dark-theme-text-primary);
+    }
+
     &__header {
       &__title {
         background: var(--color-dark-theme-blue-primary);

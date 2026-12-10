@@ -2265,6 +2265,34 @@
       color: var(--color-hclight-white);
     }
 
+    // text darkened past the palette's green for 4.5:1 contrast on the tint
+    &__topics__label {
+      color: var(--color-hclight-grey-80);
+    }
+
+    &__topics__item {
+      border-color: var(--color-hclight-green-60);
+      background: color-mix(
+        in srgb,
+        var(--color-hclight-green-60) 10%,
+        var(--color-hclight-white)
+      );
+      color: color-mix(in srgb, var(--color-hclight-green-60) 75%, #000);
+
+      &--interactive:hover {
+        background: color-mix(
+          in srgb,
+          var(--color-hclight-green-60) 20%,
+          var(--color-hclight-white)
+        );
+        border-color: var(--color-hclight-green-60);
+      }
+
+      &--interactive:focus-visible {
+        outline-color: var(--color-hclight-green-60);
+      }
+    }
+
     &__header__actions {
       background: var(--color-hclight-white);
       border-color: var(--color-hclight-blue-50);

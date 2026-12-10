@@ -104,6 +104,10 @@ export class DataSpaceViewerState extends BaseViewerState<
     | ((dataProductPath: string, deploymentId: number) => void)
     | undefined;
   readonly viewDataSpace?: ((gavPath: string) => void) | undefined;
+  /**
+   * The search URL for a topic. Without it, topics are shown as plain text.
+   */
+  readonly generateTopicUrl?: ((topic: string) => string) | undefined;
   readonly mappingProviderAccessConfig?:
     | DataSpaceMappingProviderAccessConfig
     | undefined;
@@ -160,6 +164,7 @@ export class DataSpaceViewerState extends BaseViewerState<
         | ((dataProductPath: string, deploymentId: number) => void)
         | undefined;
       viewDataSpace?: ((gavPath: string) => void) | undefined;
+      generateTopicUrl?: ((topic: string) => string) | undefined;
       mappingProviderAccessConfig?:
         | DataSpaceMappingProviderAccessConfig
         | undefined;
@@ -215,6 +220,7 @@ export class DataSpaceViewerState extends BaseViewerState<
     this.onQuickStartTabChange = actions.onQuickStartTabChange;
     this.viewDataProduct = actions.viewDataProduct;
     this.viewDataSpace = actions.viewDataSpace;
+    this.generateTopicUrl = actions.generateTopicUrl;
     this.mappingProviderAccessConfig = actions.mappingProviderAccessConfig;
     this.fetchDataSpaceQuality = actions.fetchDataSpaceQuality;
     this.depotServerClient = depotServerClient;
