@@ -124,9 +124,12 @@ import {
   configureCodeEditorComponent,
 } from '@finos/legend-lego/code-editor';
 import {
+  buildDataSpaceElements,
+  getDataSpace,
   resolveExecutionContextMapping,
   resolveUsableDataSpaceClasses,
   V1_DataSpace,
+  V1_transformDataSpaceSupportInfo,
   V1_DataSpaceExecutionContext,
   V1_DataSpaceMappingProvider,
 } from '@finos/legend-extension-dsl-data-space/graph';
@@ -1071,6 +1074,7 @@ export class Core_LegendQueryApplicationPlugin extends LegendQueryApplicationPlu
               !isGraphBuildingNotRequired &&
               dataSpaceQueryBuilderState.isLightGraphEnabled
             ) {
+              let isMinimalGraphBuilt = false;
               const supportBuildMinimalGraph =
                 editorStore.applicationStore.config.options
                   .TEMPORARY__enableMinimalGraph;
@@ -1130,8 +1134,14 @@ export class Core_LegendQueryApplicationPlugin extends LegendQueryApplicationPlu
                     dataSpaceQueryBuilderState.dataSpaceAnalysisResult.name;
                   dataspaceProtocol.package =
                     dataSpaceQueryBuilderState.dataSpaceAnalysisResult.package;
-                  dataspaceProtocol.supportInfo =
-                    dataSpaceQueryBuilderState.dataSpaceAnalysisResult.supportInfo;
+                  // the analysis result holds the metamodel support info, which the protocol
+                  // serializer does not accept
+                  const supportInfo =
+                    dataSpaceQueryBuilderState.dataSpaceAnalysisResult
+                      .supportInfo;
+                  dataspaceProtocol.supportInfo = supportInfo
+                    ? V1_transformDataSpaceSupportInfo(supportInfo)
+                    : undefined;
                   dataspaceProtocol.executionContexts = Array.from(
                     dataSpaceQueryBuilderState.dataSpaceAnalysisResult
                       .executionContextsIndex,
@@ -1207,6 +1217,7 @@ export class Core_LegendQueryApplicationPlugin extends LegendQueryApplicationPlu
                     graph_buildReport,
                   );
                   dataSpaceQueryBuilderState.graphManagerState.graph = graph;
+                  isMinimalGraphBuilt = true;
                   const dependency_buildReport = createGraphBuilderReport();
                   // report
                   stopWatch.record(
@@ -1244,6 +1255,33 @@ export class Core_LegendQueryApplicationPlugin extends LegendQueryApplicationPlu
                 editorStore.graphManagerState.graph =
                   editorStore.graphManagerState.createNewGraph();
                 await flowResult(editorStore.buildFullGraph());
+              }
+              // The data space elements were resolved against the graph built for the previous
+              // execution context, so classes only mapped in this context were dropped (the minimal
+              // graph only contains what the previous context needs). The minimal graph only has a
+              // data space stub without elements, so resolve them again against the new graph.
+              if (isMinimalGraphBuilt) {
+                try {
+                  const graph =
+                    dataSpaceQueryBuilderState.graphManagerState.graph;
+                  const dataSpacePath =
+                    dataSpaceQueryBuilderState.dataSpace.path;
+                  buildDataSpaceElements(
+                    graph,
+                    dataSpacePath,
+                    dataSpaceQueryBuilderState.dataSpaceAnalysisResult.elements,
+                  );
+                  dataSpaceQueryBuilderState.dataSpace.elements = getDataSpace(
+                    dataSpacePath,
+                    graph,
+                  ).elements;
+                } catch (error) {
+                  assertErrorThrown(error);
+                  dataSpaceQueryBuilderState.applicationStore.logService.warn(
+                    LogEvent.create(LEGEND_QUERY_APP_EVENT.GENERIC_FAILURE),
+                    `Error rebuilding data space elements: ${error.message}`,
+                  );
+                }
               }
             }
             dataSpaceQueryBuilderState.explorerState.mappingModelCoverageAnalysisResult =

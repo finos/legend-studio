@@ -35,6 +35,7 @@ export {
   DATA_SPACE_ELEMENT_CLASSIFIER_PATH,
   DATA_SPACE_ELEMENT_POINTER,
   extractDataSpaceTaxonomyNodes,
+  V1_transformDataSpaceSupportInfo,
 } from './protocol/pure/DSL_DataSpace_PureProtocolProcessorPlugin.js';
 
 export * from './DSL_DataSpace_GraphManagerHelper.js';
