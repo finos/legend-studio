@@ -321,7 +321,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     MOCK__baseStore.applicationStore.navigationService.navigator.goToLocation =
       mockGoToLocation;
 
-    await screen.findByText('4 DataSpaces');
+    await screen.findByText('4 Data Spaces');
     fireEvent.click(screen.getByRole('radio', { name: 'Data Fields' }));
 
     expect(mockGoToLocation).toHaveBeenCalledWith(
@@ -329,21 +329,21 @@ describe('MarketplaceLakehouseSearchResults', () => {
     );
   });
 
-  test('shows an intro banner explaining this tab now shows DataSpaces only', async () => {
+  test('shows an intro banner explaining this tab now shows Data Spaces only', async () => {
     await setupTestComponent('data', 'prod');
 
     expect(
-      await screen.findByText(/This tab now shows DataSpaces only/),
+      await screen.findByText(/This tab now shows Data Spaces only/),
     ).toBeDefined();
   });
 
-  test('intro banner links "Lakehouse Access tab" to the Lakehouse Access tab, with a space before it', async () => {
+  test('intro banner links "Data Products tab" to the Data Products tab, with a space before it', async () => {
     await setupTestComponent('data', 'prod');
 
     const link = await screen.findByRole('link', {
-      name: 'Lakehouse Access tab',
+      name: 'Data Products tab',
     });
-    expect(link.getAttribute('href')).toContain('/lakehouseAccess/results');
+    expect(link.getAttribute('href')).toContain('/dataProducts/results');
     // Regression check for a flex-layout bug where the space before this link, being
     // its own text-node child of a `display: flex` container, silently collapsed.
     expect(link.previousSibling?.textContent?.endsWith(' ')).toBe(true);
@@ -353,14 +353,14 @@ describe('MarketplaceLakehouseSearchResults', () => {
     await setupTestComponent('', 'prod');
 
     await screen.findByPlaceholderText('Search Legend Marketplace');
-    expect(screen.queryByRole('radio', { name: 'DataSpaces' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Data Spaces' })).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Data Fields' })).toBeNull();
   });
 
   describe('Semantic search', () => {
     test('Semantic search only calls semantic search endpoint', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       expect(
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
@@ -376,7 +376,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Prod data product environment only displays production data products and legacy data products', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Lakehouse Data Product with title shows title
       expect(screen.getByText('Lakehouse SDLC Data Product'));
@@ -395,7 +395,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Production-parallel environment displays production-parallel data products', async () => {
       await setupTestComponent('data', 'prod-par');
 
-      expect(await screen.findByText('2 DataSpaces'));
+      expect(await screen.findByText('2 Data Spaces'));
 
       // Shows SDLC Data Product title
       expect(screen.getByText('Lakehouse SDLC Data Product'));
@@ -407,7 +407,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Development environment displays development data products', async () => {
       await setupTestComponent('data', 'dev');
 
-      expect(await screen.findByText('2 DataSpaces'));
+      expect(await screen.findByText('2 Data Spaces'));
 
       // Shows title
       expect(screen.getByText('Lakehouse SDLC Data Product'));
@@ -496,7 +496,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Lakehouse data products show ingest environment name in chip', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Wait for the environment to be fetched and displayed
       await waitFor(() => {
@@ -513,7 +513,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Lakehouse data products show license chip when licenseTo is set', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // The mock data has licenseTo: 'Enterprise' on some results
       await waitFor(() => {
@@ -527,7 +527,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Clicking on ingest environment chip displays tooltip with owners', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Wait for the environment to be fetched and displayed
       const lakehouseChips = await waitFor(() =>
@@ -553,7 +553,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
       async (query) => {
         await setupTestComponent(query, 'prod');
 
-        await screen.findByText('4 DataSpaces');
+        await screen.findByText('4 Data Spaces');
         expect(screen.getByText('Lakehouse SDLC Data Product')).toBeDefined();
         expect(
           screen.queryByRole('button', {
@@ -590,7 +590,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
         true,
       );
 
-      await screen.findByText('3 DataSpaces');
+      await screen.findByText('3 Data Spaces');
 
       expect(
         MOCK__baseStore.lakehouseContractServerClient.getAllLiteDataProducts,
@@ -606,7 +606,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Prod data product environment only displays production data products and legacy data products', async () => {
       await setupTestComponent('data', 'prod', true);
 
-      await screen.findByText('3 DataSpaces');
+      await screen.findByText('3 Data Spaces');
 
       // Data product with title shows title
       expect(screen.getByText('SDLC Production Data Product'));
@@ -628,7 +628,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Production-parallel environment displays production-parallel data products', async () => {
       await setupTestComponent('data', 'prod-par', true);
 
-      expect(await screen.findByText('1 DataSpaces'));
+      expect(await screen.findByText('1 Data Spaces'));
 
       // Shows title
       expect(screen.getByText('SDLC Prod-Parallel Data Product'));
@@ -646,7 +646,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Development environment displays development data products and legacy data products', async () => {
       await setupTestComponent('data', 'dev', true);
 
-      expect(await screen.findByText('2 DataSpaces'));
+      expect(await screen.findByText('2 Data Spaces'));
 
       // Shows title
       expect(screen.getByText('SDLC Development Data Product'));
@@ -667,7 +667,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('filters data products by name based on query param', async () => {
       await setupTestComponent('no_title', 'prod', true);
 
-      expect(await screen.findByText('1 DataSpaces'));
+      expect(await screen.findByText('1 Data Spaces'));
 
       expect(screen.getByText('SDLC_PRODUCTION_DATAPRODUCT_NO_TITLE'));
       expect(screen.queryByText('SDLC Production Data Product')).toBeNull();
@@ -762,11 +762,11 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Lakehouse data products show Lakehouse chip', async () => {
       await setupTestComponent('data', 'prod', true);
 
-      expect(await screen.findByText('3 DataSpaces'));
+      expect(await screen.findByText('3 Data Spaces'));
 
       // Check for 2 lakehouse chips (text may include environment name).
       // NOTE: match the `Lakehouse - <env>` chip format specifically rather than a bare
-      // /Lakehouse/, which would also pick up the "Lakehouse Access" header tab.
+      // /Lakehouse/, which would also pick up other text that mentions Lakehouse.
       expect(screen.getAllByText(/^Lakehouse - /)).toHaveLength(2);
       // Check that legacy data product is rendered
       expect(await screen.findByText('LegacyDataProduct'));
@@ -777,7 +777,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Navigating to next page shows page 2 results', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       (
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
@@ -792,7 +792,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
         await flushMicrotasks();
       });
 
-      await screen.findByText('15 DataSpaces');
+      await screen.findByText('15 Data Spaces');
       expect(screen.getByText('Paginated Data Product 1')).toBeDefined();
       expect(screen.getByText('Paginated Data Product 12')).toBeDefined();
       expect(screen.queryByText('Paginated Data Product 13')).toBeNull();
@@ -828,7 +828,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Selecting items per page triggers search with updated page size', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       (
         MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
@@ -871,7 +871,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Pagination controls render for producer search', async () => {
       await setupTestComponent('data', 'prod', true);
 
-      await screen.findByText('3 DataSpaces');
+      await screen.findByText('3 Data Spaces');
 
       expect(screen.getByText('Items per page:')).toBeDefined();
       expect(screen.getByText(/Showing/)).toBeDefined();
@@ -882,7 +882,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Taxonomy filter panel renders with tree nodes from search response', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Wait for taxonomy tree to render
       // Top-level (depth 0) nodes are expanded by default, so their
@@ -903,7 +903,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Taxonomy header is rendered', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         expect(screen.getByText('Filters')).toBeDefined();
@@ -985,7 +985,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Filter sections render all filter categories', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         const filterPanel = document.querySelector(
@@ -1010,7 +1010,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Clicking a filter checkbox triggers search with correct search_filters', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Clear initial call count
       (
@@ -1045,7 +1045,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Clicking multiple filters passes all filters to search', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1088,7 +1088,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Clear all button appears when filters are active and resets filters', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1137,7 +1137,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Filter panel is not rendered for producer search', async () => {
       await setupTestComponent('data', 'prod', true);
 
-      await screen.findByText('3 DataSpaces');
+      await screen.findByText('3 Data Spaces');
 
       // Filter panel should not be present
       expect(screen.queryByText('Source')).toBeNull();
@@ -1168,7 +1168,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
     test('Show all button appears on last page when has_filtered_products is true', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Re-mock with has_filtered_products: true
       (
@@ -1191,7 +1191,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
     test('Show all button is hidden when has_filtered_products is false', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Re-mock with has_filtered_products: false
       (
@@ -1213,7 +1213,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
     test('Show all button is hidden for producer search', async () => {
       await setupTestComponent('data', 'prod', true);
-      await screen.findByText('3 DataSpaces');
+      await screen.findByText('3 Data Spaces');
 
       expect(
         screen.queryByText("Can't find what you're looking for?"),
@@ -1223,7 +1223,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
     test('Clicking show all triggers re-search with show_all=true', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Re-mock with has_filtered_products: true
       (
@@ -1268,7 +1268,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
 
     test('hasFilteredDataProducts is reset between searches', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // First search: API returns has_filtered_products: true
       (
@@ -1347,7 +1347,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('renders tile and list view toggle buttons', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       expect(screen.getByTitle('Tile View')).toBeDefined();
       expect(screen.getByTitle('List View')).toBeDefined();
@@ -1356,7 +1356,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('tile view is active by default', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const tileBtn = screen.getByTitle('Tile View');
       expect(tileBtn.className).toContain(
@@ -1372,7 +1372,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clicking list view toggle switches to list view', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const listBtn = screen.getByTitle('List View');
       await act(async () => {
@@ -1392,7 +1392,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clicking tile view toggle switches back to tile view', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Switch to list view first
       const listBtn = screen.getByTitle('List View');
@@ -1417,7 +1417,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('list view renders data product items', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       // Switch to list view
       const listBtn = screen.getByTitle('List View');
@@ -1432,7 +1432,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('view toggle is available in producer search mode', async () => {
       await setupTestComponent('data', 'prod', true);
 
-      await screen.findByText('3 DataSpaces');
+      await screen.findByText('3 Data Spaces');
 
       expect(screen.getByTitle('Tile View')).toBeDefined();
       expect(screen.getByTitle('List View')).toBeDefined();
@@ -1443,7 +1443,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('renders all license filter options under Access section', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1465,7 +1465,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('renders tooltip info icons for each license option', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         expect(screen.getByText('Access')).toBeDefined();
@@ -1495,7 +1495,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clicking a license filter triggers search with license_to filter', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1532,7 +1532,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clicking multiple license filters passes combined filter', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1575,7 +1575,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clicking Unknown license maps to empty string in filter', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1612,7 +1612,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clear all resets license filters', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       const filterPanel = document.querySelector(
         '.marketplace-search-filters-panel',
@@ -1659,7 +1659,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('renders the Unknown node at the bottom of the taxonomy tree', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         expect(screen.getByText('Taxonomy')).toBeDefined();
@@ -1681,7 +1681,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('clicking the Unknown taxonomy node triggers search with taxonomy= filter', async () => {
       const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         expect(screen.getByText('Taxonomy')).toBeDefined();
@@ -1713,7 +1713,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Unknown taxonomy node appears in search results when searching "unkn"', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         expect(screen.getByText('Taxonomy')).toBeDefined();
@@ -1746,7 +1746,7 @@ describe('MarketplaceLakehouseSearchResults', () => {
     test('Unknown taxonomy node does not appear when search term does not match', async () => {
       await setupTestComponent('data', 'prod');
 
-      await screen.findByText('4 DataSpaces');
+      await screen.findByText('4 Data Spaces');
 
       await waitFor(() => {
         expect(screen.getByText('Taxonomy')).toBeDefined();

@@ -286,6 +286,11 @@ const LegendMarketplaceFieldSearchResultsPage = observer(() => {
         return;
       }
       if (mode !== MarketplaceSearchMode.DATA_FIELDS) {
+        // NOTE: the default mode goes back to the Data Spaces page, not to the search
+        // overview where the home page sends it. Field search lives under Data Spaces for
+        // now (it doesn't cover Data Products yet), so this is the same page its
+        // "Data Spaces" view option opens. To revisit with where field search should
+        // live (VDM-4936), e.g. by routing with `generateSearchResultsRouteForMode`.
         applicationStore.navigationService.navigator.goToLocation(
           generateLakehouseSearchResultsRoute(
             query,
@@ -375,7 +380,7 @@ const LegendMarketplaceFieldSearchResultsPage = observer(() => {
     [fieldSearchResultsStore],
   );
 
-  const handleOpenDataProductsTab = useCallback(() => {
+  const handleOpenDataSpacesTab = useCallback(() => {
     applicationStore.navigationService.navigator.goToLocation(
       generateLakehouseSearchResultsRoute(
         fieldSearchResultsStore.searchQuery,
@@ -387,10 +392,10 @@ const LegendMarketplaceFieldSearchResultsPage = observer(() => {
   const handleSearchResultViewChange = useCallback(
     (value: SearchResultViewOption) => {
       if (value === SearchResultViewOption.DATA_SPACES) {
-        handleOpenDataProductsTab();
+        handleOpenDataSpacesTab();
       }
     },
-    [handleOpenDataProductsTab],
+    [handleOpenDataSpacesTab],
   );
 
   return (

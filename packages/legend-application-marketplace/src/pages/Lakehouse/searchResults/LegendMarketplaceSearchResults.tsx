@@ -44,15 +44,13 @@ import {
   readListParam,
   useAccessTokenRef,
   useHasReadSearchParams,
+  useProductCardClick,
   useSyncSearchParams,
 } from '../../../utils/SearchResultsPageHooks.js';
-import type { ProductCardState } from '../../../stores/lakehouse/dataProducts/ProductCardState.js';
 import {
   LEGEND_MARKETPLACE_PAGE,
   LegendMarketplaceTelemetryHelper,
 } from '../../../__lib__/LegendMarketplaceTelemetryHelper.js';
-import { generatePathForDataProductSearchResult } from '../../../utils/SearchUtils.js';
-import { logClickingDataProductCard } from '../../../utils/LogUtils.js';
 import { useSyncStateAndSearchParam } from '@finos/legend-application';
 import { useSearchParams } from '@finos/legend-application/browser';
 import { isNonEmptyString } from '@finos/legend-shared';
@@ -278,25 +276,9 @@ export const LegendMarketplaceSearchResults =
         [searchResultsStore, runSearch],
       );
 
-      const handleProductCardClick = useCallback(
-        (productCardState: ProductCardState) => {
-          const path = generatePathForDataProductSearchResult(
-            productCardState.searchResult,
-          );
-          if (path) {
-            applicationStore.navigationService.navigator.visitAddress(
-              applicationStore.navigationService.navigator.generateAddress(
-                path,
-              ),
-            );
-          }
-          logClickingDataProductCard(
-            productCardState,
-            applicationStore,
-            LEGEND_MARKETPLACE_PAGE.SEARCH_RESULTS_PAGE,
-          );
-        },
-        [applicationStore],
+      const handleProductCardClick = useProductCardClick(
+        applicationStore,
+        LEGEND_MARKETPLACE_PAGE.SEARCH_RESULTS_PAGE,
       );
       const handleShowAllProducts = useCallback(() => {
         LegendMarketplaceTelemetryHelper.logEvent_ShowAllDataProducts(
@@ -331,8 +313,8 @@ export const LegendMarketplaceSearchResults =
                 className="marketplace-lakehouse-search-results__subtitles"
               >
                 {searchResultsStore.useProducerSearch
-                  ? `${searchResultsStore.filterSortProducts?.length ?? 0} DataSpaces`
-                  : `${searchResultsStore.totalItems} DataSpaces`}
+                  ? `${searchResultsStore.filterSortProducts?.length ?? 0} Data Spaces`
+                  : `${searchResultsStore.totalItems} Data Spaces`}
               </Typography>
               <div className="legend-marketplace-search-results__sort-bar__center-slot">
                 {isNonEmptyString(searchResultsStore.searchQuery) && (
@@ -400,7 +382,7 @@ export const LegendMarketplaceSearchResults =
                       )}
                       className="marketplace-lakehouse-search-results__intro-banner__link"
                     >
-                      Lakehouse Access tab
+                      Data Products tab
                     </a>
                     .
                   </span>

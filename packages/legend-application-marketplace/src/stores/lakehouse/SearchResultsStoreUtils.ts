@@ -14,21 +14,25 @@
  * limitations under the License.
  */
 
-import { type GeneratorFn, type PlainObject } from '@finos/legend-shared';
+import {
+  type GeneratorFn,
+  type PlainObject,
+  guaranteeType,
+} from '@finos/legend-shared';
 import {
   DataProductSearchResponse,
   ErrorDataProductSearchResultDetails,
   LakehouseDataProductSearchResultDetails,
 } from '@finos/legend-server-marketplace';
-import { DEFAULT_TAB_SIZE } from '@finos/legend-application';
 import { V1_PureGraphManager } from '@finos/legend-graph';
 import type { LegendMarketplaceBaseStore } from '../LegendMarketplaceBaseStore.js';
 import { ProductCardState } from './dataProducts/ProductCardState.js';
 
 /**
- * Lazily builds a {@link V1_PureGraphManager} and caches it in `cache.current`, so a
- * search store that calls this on every search only pays graph-manager
- * construction + initialization once per store instance instead of once per search.
+ * Lazily builds a {@link V1_PureGraphManager} (through the base store, like every other
+ * consumer of one) and caches it in `cache.current`, so a search store that calls this
+ * on every search only pays graph-manager construction + initialization once per store
+ * instance instead of once per search.
  *
  * `cache` is a mutable holder (rather than a return value the caller assigns) so this
  * can be called from inside a store's own `flow` generator via `yield*` delegation
@@ -42,22 +46,11 @@ export function* getOrCreateGraphManager(
     return cache.current;
   }
 
-  const graphManager = new V1_PureGraphManager(
-    marketplaceBaseStore.applicationStore.pluginManager,
-    marketplaceBaseStore.applicationStore.logService,
-    marketplaceBaseStore.remoteEngine,
+  const graphManager = guaranteeType(
+    yield marketplaceBaseStore.createInitializedGraphManager(),
+    V1_PureGraphManager,
+    'GraphManager must be a V1_PureGraphManager',
   );
-  yield graphManager.initialize(
-    {
-      env: marketplaceBaseStore.applicationStore.config.env,
-      tabSize: DEFAULT_TAB_SIZE,
-      clientConfig: {
-        baseUrl: marketplaceBaseStore.applicationStore.config.engineServerUrl,
-      },
-    },
-    { engine: marketplaceBaseStore.remoteEngine },
-  );
-
   cache.current = graphManager;
   return graphManager;
 }

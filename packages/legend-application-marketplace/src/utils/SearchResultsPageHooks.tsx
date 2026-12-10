@@ -14,10 +14,21 @@
  * limitations under the License.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import type { SetURLSearchParams } from 'react-router';
 import { isNonEmptyString } from '@finos/legend-shared';
 import { useAuth } from 'react-oidc-context';
+import type { GenericLegendApplicationStore } from '@finos/legend-application';
+import type { ProductCardState } from '../stores/lakehouse/dataProducts/ProductCardState.js';
+import type { LEGEND_MARKETPLACE_PAGE } from '../__lib__/LegendMarketplaceTelemetryHelper.js';
+import { generatePathForDataProductSearchResult } from './SearchUtils.js';
+import { logClickingDataProductCard } from './LogUtils.js';
 
 /**
  * Keeps a ref to the current OIDC access token in sync, for use inside callbacks
@@ -58,6 +69,32 @@ export const useHasReadSearchParams = (): boolean => {
 
   return hasReadSearchParams;
 };
+
+/**
+ * Handles a click on a search result: opens the data product (or DataSpace) it stands
+ * for, and logs the click against the page it was made from.
+ *
+ * Shared by every search results page, which differ only in `page`, instead of each
+ * page re-declaring the same handler.
+ */
+export const useProductCardClick = (
+  applicationStore: GenericLegendApplicationStore,
+  page: LEGEND_MARKETPLACE_PAGE,
+): ((productCardState: ProductCardState) => void) =>
+  useCallback(
+    (productCardState: ProductCardState) => {
+      const path = generatePathForDataProductSearchResult(
+        productCardState.searchResult,
+      );
+      if (path) {
+        applicationStore.navigationService.navigator.visitAddress(
+          applicationStore.navigationService.navigator.generateAddress(path),
+        );
+      }
+      logClickingDataProductCard(productCardState, applicationStore, page);
+    },
+    [applicationStore, page],
+  );
 
 /** The values of a comma-separated list search param (empty if it's absent). */
 export const readListParam = (

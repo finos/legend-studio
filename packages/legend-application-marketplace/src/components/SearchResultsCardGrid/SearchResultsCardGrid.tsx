@@ -15,11 +15,7 @@
  */
 
 import { observer } from 'mobx-react-lite';
-import {
-  CubesLoadingIndicator,
-  CubesLoadingIndicatorIcon,
-  InfoCircleIcon,
-} from '@finos/legend-art';
+import { InfoCircleIcon } from '@finos/legend-art';
 import { Grid, Tooltip, Typography } from '@mui/material';
 import { SearchResultsViewMode } from '../../stores/lakehouse/LegendMarketplaceSearchResultsStore.js';
 import { LakehouseProductCard } from '../LakehouseProductCard/LakehouseProductCard.js';
@@ -30,6 +26,7 @@ import {
   type LakehouseProductGridVariant,
 } from '../LakehouseProductCard/LakehouseProductGridView.js';
 import { PaginationControls } from '../Pagination/PaginationControls.js';
+import { SearchResultsLoadingIndicator } from './SearchResultsLoadingIndicator.js';
 import type { LakehouseProductIdsDisplay } from '../LakehouseProductCard/LakehouseProductIds.js';
 
 /**
@@ -113,12 +110,7 @@ export const SearchResultsCardGrid: React.FC<{
     if (isLoading) {
       return (
         <div className="marketplace-lakehouse-search-results__loading-container">
-          <CubesLoadingIndicator
-            isLoading={true}
-            className="marketplace-lakehouse-search-results__loading-data-products-indicator"
-          >
-            <CubesLoadingIndicatorIcon />
-          </CubesLoadingIndicator>
+          <SearchResultsLoadingIndicator />
         </div>
       );
     }

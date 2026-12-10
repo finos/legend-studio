@@ -19,7 +19,10 @@ import { unitTest } from '@finos/legend-shared/test';
 import {
   EXTERNAL_APPLICATION_NAVIGATION__generateStudioReviewUrl,
   EXTERNAL_APPLICATION_NAVIGATION__generateStudioWorkspaceUrl,
+  generateSearchOverviewRoute,
+  generateSearchResultsRouteForMode,
 } from '../LegendMarketplaceNavigation.js';
+import { MarketplaceSearchMode } from '../LegendMarketplaceSearchMode.js';
 
 const STUDIO = 'https://studio.test';
 
@@ -50,5 +53,39 @@ describe(unitTest('Legend Studio links'), () => {
         '42',
       ),
     ).toBe(`${STUDIO}/review/PROD-1/42`);
+  });
+});
+
+describe(unitTest('Search results routes'), () => {
+  test('the search overview route carries the query, when there is one', () => {
+    expect(generateSearchOverviewRoute('customer data')).toBe(
+      '/search/results?query=customer%20data',
+    );
+    expect(generateSearchOverviewRoute(undefined)).toBe('/search/results');
+    expect(generateSearchOverviewRoute('')).toBe('/search/results');
+  });
+
+  test('only the default search mode lands on the overview', () => {
+    expect(
+      generateSearchResultsRouteForMode(
+        'data',
+        MarketplaceSearchMode.DATA_SPACES,
+      ),
+    ).toBe('/search/results?query=data');
+    expect(
+      generateSearchResultsRouteForMode('data', MarketplaceSearchMode.PRODUCER),
+    ).toBe('/dataSpace/results?query=data&useProducerSearch=true');
+    expect(
+      generateSearchResultsRouteForMode(
+        'data',
+        MarketplaceSearchMode.DATA_FIELDS,
+      ),
+    ).toBe('/dataProduct/fields/results?query=data');
+    expect(
+      generateSearchResultsRouteForMode(
+        'data',
+        MarketplaceSearchMode.LAKEHOUSE_ACCESS,
+      ),
+    ).toBe('/dataProducts/results?query=data');
   });
 });

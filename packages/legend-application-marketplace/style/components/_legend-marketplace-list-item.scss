@@ -28,6 +28,9 @@
   }
 
   &__thumbnail {
+    // contain the loading indicator, which otherwise covers the page (and passes its
+    // clicks on to this item)
+    position: relative;
     flex-shrink: 0;
     width: 12rem;
     height: 10rem;

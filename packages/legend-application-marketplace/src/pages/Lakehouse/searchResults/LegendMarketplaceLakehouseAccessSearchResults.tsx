@@ -26,6 +26,7 @@ import {
   readListParam,
   useAccessTokenRef,
   useHasReadSearchParams,
+  useProductCardClick,
   useSyncSearchParams,
 } from '../../../utils/SearchResultsPageHooks.js';
 import {
@@ -45,13 +46,10 @@ import {
 import { LAKEHOUSE_ACCESS_TAB_INTRO_BANNER_TEXT } from '../../../__lib__/LegendMarketplaceSearchMode.js';
 import { LegendMarketplacePage } from '../../LegendMarketplacePage.js';
 import { TimedInfoBanner } from '../../../components/TimedInfoBanner/TimedInfoBanner.js';
-import type { ProductCardState } from '../../../stores/lakehouse/dataProducts/ProductCardState.js';
 import {
   LEGEND_MARKETPLACE_PAGE,
   LegendMarketplaceTelemetryHelper,
 } from '../../../__lib__/LegendMarketplaceTelemetryHelper.js';
-import { generatePathForDataProductSearchResult } from '../../../utils/SearchUtils.js';
-import { logClickingDataProductCard } from '../../../utils/LogUtils.js';
 import { LakehouseAccessSearchFiltersPanel } from '../../../components/LakehouseAccessSearchFiltersPanel/LakehouseAccessSearchFiltersPanel.js';
 import { SearchResultsCardGrid } from '../../../components/SearchResultsCardGrid/SearchResultsCardGrid.js';
 import { SearchResultsSortControls } from '../../../components/SearchResultsSortControls/SearchResultsSortControls.js';
@@ -241,25 +239,9 @@ export const LegendMarketplaceLakehouseAccessSearchResults =
         [searchResultsStore, applicationStore, runSearch],
       );
 
-      const handleProductCardClick = useCallback(
-        (productCardState: ProductCardState) => {
-          const path = generatePathForDataProductSearchResult(
-            productCardState.searchResult,
-          );
-          if (path) {
-            applicationStore.navigationService.navigator.visitAddress(
-              applicationStore.navigationService.navigator.generateAddress(
-                path,
-              ),
-            );
-          }
-          logClickingDataProductCard(
-            productCardState,
-            applicationStore,
-            LEGEND_MARKETPLACE_PAGE.LAKEHOUSE_ACCESS_PAGE,
-          );
-        },
-        [applicationStore],
+      const handleProductCardClick = useProductCardClick(
+        applicationStore,
+        LEGEND_MARKETPLACE_PAGE.LAKEHOUSE_ACCESS_PAGE,
       );
 
       const handleShowAllProducts = useCallback(() => {

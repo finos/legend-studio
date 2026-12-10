@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { describe, expect, test } from '@jest/globals';
+import { describe, expect, jest, test } from '@jest/globals';
+import { flowResult } from 'mobx';
+import { createSpy } from '@finos/legend-shared/test';
+import type { PlainObject } from '@finos/legend-shared';
+import type { DataProductSearchResponse } from '@finos/legend-server-marketplace';
 import { TEST__provideMockLegendMarketplaceBaseStore } from '../../components/__test-utils__/LegendMarketplaceStoreTestUtils.js';
 import {
   LegendMarketplaceSearchResultsStore,
@@ -27,7 +31,10 @@ import {
   getDataProductLicenseTooltip,
 } from '../lakehouse/LegendMarketplaceSearchResultsStore.js';
 import type { LegendMarketplaceBaseStore } from '../LegendMarketplaceBaseStore.js';
-import { mockTaxonomyTreeResponse } from '../../components/__test-utils__/TEST_DATA__LakehouseSearchResultData.js';
+import {
+  mockProdSearchResultResponse,
+  mockTaxonomyTreeResponse,
+} from '../../components/__test-utils__/TEST_DATA__LakehouseSearchResultData.js';
 import {
   buildUndefinedTaxonomyNode,
   matchesUndefinedTaxonomyNode,
@@ -864,6 +871,150 @@ describe('getDataProductLicenseTooltip', () => {
     expect(
       getDataProductLicenseTooltip(DataProductLicenseFilter.UNDEFINED),
     ).toBe('Data product with no license defined');
+  });
+});
+
+describe('LegendMarketplaceSearchResultsStore - executeSearch', () => {
+  const EMPTY_RESPONSE: PlainObject<DataProductSearchResponse> = {
+    results: [],
+    as_of_time: '2026-01-27T00:00:00.000Z',
+    metadata: {
+      next_page_number: null,
+      num_pages: 0,
+      page_number: 1,
+      page_size: 12,
+      prev_page_number: null,
+      total_count: 0,
+    },
+  };
+
+  test('an older search that resolves late does not overwrite a newer one', async () => {
+    const { store, baseStore } = await setupStore();
+    let resolveOld: (
+      value: PlainObject<DataProductSearchResponse>,
+    ) => void = () => undefined;
+    createSpy(
+      baseStore.marketplaceServerClient,
+      'dataSpaceSearch',
+    ).mockImplementation(async (query: string) =>
+      query === 'old'
+        ? new Promise<PlainObject<DataProductSearchResponse>>((resolve) => {
+            resolveOld = resolve;
+          })
+        : EMPTY_RESPONSE,
+    );
+
+    const oldSearch = flowResult(store.executeSearch('old', false, undefined));
+    await flowResult(store.executeSearch('new', false, undefined));
+    expect(store.totalItems).toBe(0);
+
+    // the older search finally answers, with results
+    resolveOld(mockProdSearchResultResponse);
+    await oldSearch;
+
+    expect(store.totalItems).toBe(0);
+    expect(store.semanticSearchProductCardStates).toHaveLength(0);
+    expect(store.executingSemanticSearchState.hasSucceeded).toBe(true);
+  });
+
+  test('an older search still setting up when a newer one finishes does not leave it loading', async () => {
+    const { store, baseStore } = await setupStore();
+    // the older search's graph manager setup finishes only when the test says so
+    const createGraphManager =
+      baseStore.createInitializedGraphManager.bind(baseStore);
+    let finishOlderSetup: () => void = () => undefined;
+    const olderSetupFinished = new Promise<void>((resolve) => {
+      finishOlderSetup = resolve;
+    });
+    createSpy(
+      baseStore,
+      'createInitializedGraphManager',
+    ).mockImplementationOnce(async () => {
+      await olderSetupFinished;
+      return createGraphManager();
+    });
+    const dataSpaceSearch = createSpy(
+      baseStore.marketplaceServerClient,
+      'dataSpaceSearch',
+    ).mockImplementation(async (query: string) =>
+      query === 'trades' ? mockProdSearchResultResponse : EMPTY_RESPONSE,
+    );
+
+    const olderSearch = flowResult(
+      store.executeSearch('orders', false, undefined),
+    );
+    await flowResult(store.executeSearch('trades', false, undefined));
+    expect(store.executingSemanticSearchState.hasSucceeded).toBe(true);
+
+    finishOlderSetup();
+    await olderSearch;
+
+    // the newer search's results stay, and the column isn't loading again
+    expect(store.executingSemanticSearchState.hasSucceeded).toBe(true);
+    expect(store.isLoading).toBe(false);
+    expect(store.semanticSearchProductCardStates.length).toBeGreaterThan(0);
+    // the outdated search didn't even send its request
+    expect(dataSpaceSearch).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed search notifies by default', async () => {
+    const { store, baseStore } = await setupStore();
+    createSpy(
+      baseStore.marketplaceServerClient,
+      'dataSpaceSearch',
+    ).mockRejectedValue(new Error('boom'));
+    const notifyError = createSpy(
+      baseStore.applicationStore.notificationService,
+      'notifyError',
+    );
+
+    await flowResult(store.executeSearch('data', false, undefined));
+
+    expect(store.executingSemanticSearchState.hasFailed).toBe(true);
+    expect(notifyError).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failure before the search starts ends it as failed, rather than leaving it loading', async () => {
+    const { store, baseStore } = await setupStore();
+    createSpy(baseStore, 'createInitializedGraphManager').mockRejectedValue(
+      new Error('engine unavailable'),
+    );
+    createSpy(baseStore.applicationStore.notificationService, 'notifyError');
+    const dataSpaceSearch = createSpy(
+      baseStore.marketplaceServerClient,
+      'dataSpaceSearch',
+    );
+
+    await flowResult(store.executeSearch('data', false, undefined));
+
+    // setting up the graph manager failed, so the search itself never ran
+    expect(dataSpaceSearch).not.toHaveBeenCalled();
+    expect(store.executingSemanticSearchState.hasFailed).toBe(true);
+    expect(store.isLoading).toBe(false);
+  });
+
+  test('a failed search does not notify when notifyOnSearchError is off', async () => {
+    const baseStore = await TEST__provideMockLegendMarketplaceBaseStore({
+      dataProductEnv: 'prod',
+    });
+    const store = new LegendMarketplaceSearchResultsStore(baseStore, {
+      notifyOnSearchError: false,
+    });
+    createSpy(
+      baseStore.marketplaceServerClient,
+      'dataSpaceSearch',
+    ).mockRejectedValue(new Error('boom'));
+    const notifyError = createSpy(
+      baseStore.applicationStore.notificationService,
+      'notifyError',
+    );
+
+    await flowResult(store.executeSearch('data', false, undefined));
+
+    // the failure is still recorded, for the page to show inline
+    expect(store.executingSemanticSearchState.hasFailed).toBe(true);
+    expect(notifyError).not.toHaveBeenCalled();
+    expect(jest.isMockFunction(notifyError)).toBe(true);
   });
 });
 

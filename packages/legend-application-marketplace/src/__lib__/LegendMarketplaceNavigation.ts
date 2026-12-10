@@ -65,6 +65,10 @@ export enum LEGEND_MARKETPLACE_LAKEHOUSE_ACCESS_SEARCH_RESULTS_QUERY_PARAM_TOKEN
   DEPLOYMENT_ID = 'deploymentId',
 }
 
+export enum LEGEND_MARKETPLACE_SEARCH_OVERVIEW_QUERY_PARAM_TOKEN {
+  QUERY = 'query',
+}
+
 export enum LEGEND_MARKETPLACE_ENTITLEMENTS_QUERY_PARAM_TOKEN {
   SELECTED_TAB = 'selectedTab',
 }
@@ -128,7 +132,10 @@ export const LEGEND_MARKETPLACE_ROUTE_PATTERN = Object.freeze({
   SDLC_DATA_PRODUCT: `/dataProduct/:${LEGEND_MARKETPLACE_ROUTE_PATTERN_TOKEN.GAV}/:${LEGEND_MARKETPLACE_ROUTE_PATTERN_TOKEN.DATA_PRODUCT_PATH}`,
   DATA_SPACE_SEARCH_RESULTS: '/dataSpace/results',
   FIELD_SEARCH_RESULTS: '/dataProduct/fields/results',
-  LAKEHOUSE_ACCESS_SEARCH_RESULTS: '/lakehouseAccess/results',
+  // the Data Products tab (named "Lakehouse Access" until it was renamed back)
+  LAKEHOUSE_ACCESS_SEARCH_RESULTS: '/dataProducts/results',
+  // Data Products and DataSpaces side by side: where the default home page search lands
+  SEARCH_OVERVIEW: '/search/results',
   // Lakehouse
   LAKEHOUSE_ENTITLEMENTS: '/lakehouse/entitlements',
   LAKEHOUSE_ENTITLEMENTS_CONTRACT_TASK: `/lakehouse/entitlements/:${LEGEND_MARKETPLACE_ROUTE_PATTERN_TOKEN.DATA_CONTRACT_ID}/:${LEGEND_MARKETPLACE_ROUTE_PATTERN_TOKEN.DATA_CONTRACT_TASK_ID}`,
@@ -139,6 +146,9 @@ export const LEGEND_MARKETPLACE_ROUTE_PATTERN = Object.freeze({
   // `DATA_SPACE_SEARCH_RESULTS` was renamed from `/dataProduct/results` when the
   // DataSpaces/Lakehouse Access tabs were split out — keep the old path working.
   DEPRECATED_DATA_PRODUCT_SEARCH_RESULTS: '/dataProduct/results',
+  // `LAKEHOUSE_ACCESS_SEARCH_RESULTS` was renamed from `/lakehouseAccess/results` when
+  // its tab was renamed to Data Products — keep the old path (and links to it) working.
+  DEPRECATED_LAKEHOUSE_ACCESS_SEARCH_RESULTS: '/lakehouseAccess/results',
   // `LEGACY_DATA_PRODUCT` was renamed from `/dataProduct/legacy/...` to `/dataspace/...`
   // — keep the old path working since it's also hardcoded as an external deep link by
   // other applications (e.g. Legend Query's "Open Data Space" button).
@@ -266,6 +276,18 @@ export const generateLakehouseAccessSearchResultsRoute = (
     }),
   );
 
+export const generateSearchOverviewRoute = (
+  query: string | undefined,
+): string =>
+  addQueryParametersToUrl(
+    LEGEND_MARKETPLACE_ROUTE_PATTERN.SEARCH_OVERVIEW,
+    stringifyQueryParams({
+      [LEGEND_MARKETPLACE_SEARCH_OVERVIEW_QUERY_PARAM_TOKEN.QUERY]: query
+        ? query
+        : undefined,
+    }),
+  );
+
 /**
  * Routes a search-bar submission to the results route for its mode. The `default`
  * case throws rather than falling back to the DataSpaces route, so a new
@@ -283,7 +305,9 @@ export const generateSearchResultsRouteForMode = (
     case MarketplaceSearchMode.PRODUCER:
       return generateLakehouseSearchResultsRoute(query, true);
     case MarketplaceSearchMode.DATA_SPACES:
-      return generateLakehouseSearchResultsRoute(query, false);
+      // The default mode lands on the overview of both Data Products and DataSpaces;
+      // each column links on to its own dedicated results page.
+      return generateSearchOverviewRoute(query);
     default:
       throw new UnsupportedOperationError(
         `Can't generate a search results route for search mode`,
