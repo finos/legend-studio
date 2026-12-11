@@ -66,6 +66,9 @@ import type { DataProductDataAccessState } from './DataProductDataAccessState.js
 import type { DataProductViewerState } from './DataProductViewerState.js';
 import {
   type LakehouseContractServerClient,
+  LakehouseComputeResourceGrantResponse,
+  LakehouseAccessPointGroupComputes,
+  LakehouseCompute,
   LakehouseConsumerGrantResponse,
 } from '@finos/legend-server-lakehouse';
 import {
@@ -161,6 +164,8 @@ export class DataProductAPGState {
   }[] = [];
 
   approvedWorkforceUsers: V1_User[] = [];
+
+  computes: LakehouseCompute[] = [];
   readonly fetchingApprovedWorkforceUsersState = ActionState.create();
 
   // Fallback: access derived from data requests when no contract exists
@@ -176,6 +181,8 @@ export class DataProductAPGState {
   readonly fetchingApprovedContractsState = ActionState.create();
   readonly fetchingSubscriptionsState = ActionState.create();
   readonly creatingSubscriptionState = ActionState.create();
+  readonly fetchingComputesState = ActionState.create();
+  readonly linkingComputeState = ActionState.create();
 
   constructor(
     group: V1_AccessPointGroup,
@@ -191,6 +198,10 @@ export class DataProductAPGState {
       approvedWorkforceUsers: observable,
       setApprovedWorkforceUsers: action,
       fetchApprovedWorkforceUsers: flow,
+      computes: observable,
+      setComputes: action,
+      fetchComputes: flow,
+      linkCompute: flow,
       setApgContracts: action,
       setAssociatedUserContract: action,
       fetchAndSetAssociatedSystemAccountContracts: flow,
@@ -410,6 +421,138 @@ export class DataProductAPGState {
 
   setApprovedWorkforceUsers(users: V1_User[]): void {
     this.approvedWorkforceUsers = users;
+  }
+
+  setComputes(computes: LakehouseCompute[]): void {
+    this.computes = computes;
+  }
+
+  // Not cached: every open of Manage Computes refetches. If this proves slow
+  // and users reopen it often for the same user and APG, a cache keyed on that
+  // pair (here or in lakehouse-entitlements) may be worth adding.
+  *fetchComputes(
+    lakehouseContractServerClient: LakehouseContractServerClient,
+    token: string | undefined,
+  ): GeneratorFn<void> {
+    if (this.fetchingComputesState.isInProgress) {
+      return;
+    }
+    this.fetchingComputesState.inProgress();
+    this.fetchingComputesState.setMessage(undefined);
+    this.setComputes([]);
+    let succeeded = false;
+    try {
+      const details = guaranteeNonNullable(
+        this.dataProductViewerState.entitlementsDataProductDetails,
+        'Entitlements data product details are required to fetch computes',
+      );
+      const [apgComputes] =
+        (yield lakehouseContractServerClient.getAccessPointGroupComputes(
+          [
+            {
+              dataProductName: details.dataProduct.name,
+              deploymentId: details.deploymentId,
+              accessPointGroupName: this.apg.id,
+            },
+          ],
+          token,
+        )) as PlainObject<LakehouseAccessPointGroupComputes>[];
+      const { computeResources, error } =
+        LakehouseAccessPointGroupComputes.serialization.fromJson(
+          guaranteeNonNullable(
+            apgComputes,
+            'No computes returned for the access point group',
+          ),
+        );
+      if (error) {
+        throw new Error(error);
+      }
+      this.setComputes(computeResources ?? []);
+      succeeded = true;
+    } catch (error) {
+      assertErrorThrown(error);
+      this.fetchingComputesState.setMessage(error.message);
+    } finally {
+      this.fetchingComputesState.complete(succeeded);
+    }
+  }
+
+  logLinkingCompute(
+    compute: LakehouseCompute,
+    error: string | undefined,
+  ): void {
+    const data = {
+      dataProduct: this.dataProductViewerState.product.path,
+      accessPointGroup: this.apg.id,
+      computeUrn: compute.computeUrn,
+      engine: compute.engine,
+      ...(error === undefined
+        ? { status: DSL_DATAPRODUCT_EVENT_STATUS.SUCCESS }
+        : { status: DSL_DATAPRODUCT_EVENT_STATUS.FAILURE, error }),
+    };
+    this.applicationStore.telemetryService.logEvent(
+      DSL_DATAPRODUCT_EVENT.LINK_COMPUTE,
+      data,
+    );
+  }
+
+  *linkCompute(
+    compute: LakehouseCompute,
+    lakehouseContractServerClient: LakehouseContractServerClient,
+    token: string | undefined,
+  ): GeneratorFn<boolean> {
+    this.linkingComputeState.inProgress();
+    let succeeded = false;
+    try {
+      const details = guaranteeNonNullable(
+        this.dataProductViewerState.entitlementsDataProductDetails,
+        'Entitlements data product details are required to link a compute',
+      );
+      const response =
+        LakehouseComputeResourceGrantResponse.serialization.fromJson(
+          (yield lakehouseContractServerClient.createComputeResourceGrant(
+            {
+              computeUrn: compute.computeUrn,
+              engine: compute.engine,
+              grantee: {
+                _type: 'APGGrantee',
+                dataProductId: details.dataProduct.name,
+                deploymentId: details.deploymentId,
+                accessPointGroup: this.apg.id,
+              },
+            },
+            token,
+          )) as PlainObject<LakehouseComputeResourceGrantResponse>,
+        );
+      if (!response.success) {
+        throw new Error(
+          response.exceptionAsString ??
+            `Failed to link compute ${compute.computeUrn}`,
+        );
+      }
+      // LakehouseCompute isn't observable, so replace it to re-render
+      this.setComputes(
+        this.computes.map((existing) =>
+          existing.computeUrn === compute.computeUrn
+            ? Object.assign(new LakehouseCompute(), existing, { linked: true })
+            : existing,
+        ),
+      );
+      this.applicationStore.notificationService.notifySuccess(
+        `Linked compute ${compute.computeResourceName ?? compute.computeUrn} to ${this.apg.title ?? this.apg.id}`,
+      );
+      succeeded = true;
+      this.logLinkingCompute(compute, undefined);
+    } catch (error) {
+      assertErrorThrown(error);
+      this.applicationStore.notificationService.notifyError(
+        `Unable to link compute: ${error.message}`,
+      );
+      this.logLinkingCompute(compute, error.message);
+    } finally {
+      this.linkingComputeState.complete(succeeded);
+    }
+    return succeeded;
   }
 
   *fetchApprovedWorkforceUsers(

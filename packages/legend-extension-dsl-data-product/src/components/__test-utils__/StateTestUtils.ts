@@ -225,5 +225,7 @@ export const TEST__getDataProductDataAccessState = (
       getContractTaskUrl: jest.fn(() => ''),
       getDataProductUrl: jest.fn(() => ''),
     },
+    undefined,
+    { enableManageComputes: true },
   );
 };

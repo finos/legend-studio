@@ -33,6 +33,7 @@ export enum DATA_PRODUCT_EVENT {
   SHOW_INGEST_VIEW_FLOW = 'marketplace.show.ingest-view-flow',
   REFUSE_INGEST_VIEW_FLOW = 'marketplace.refuse.ingest-view-flow',
   FAIL_INGEST_VIEW_FLOW = 'marketplace.fail.ingest-view-flow',
+  OPEN_MANAGE_COMPUTES_MODAL = 'marketplace.open.manage-computes-modal',
 }
 
 export enum PRODUCT_INTEGRATION_TYPE {
@@ -181,6 +182,21 @@ export class DataProductTelemetryHelper {
     return updatedSession;
   }
 
+  private static logAccessPointGroupEvent(
+    telemetryService: TelemetryService,
+    event: DATA_PRODUCT_EVENT,
+    dataProduct: string,
+    accessPointGroup: string,
+  ): void {
+    this.updateEventId();
+    const session = this.getOrCreateUserSession();
+    telemetryService.logEvent(event, {
+      dataProduct,
+      accessPointGroup,
+      ...session,
+    });
+  }
+
   static logEvent_requestContract(
     telemetryService: TelemetryService,
     dataProduct: string,
@@ -326,13 +342,25 @@ export class DataProductTelemetryHelper {
     dataProduct: string,
     accessPointGroup: string,
   ): void {
-    this.updateEventId();
-    const session = this.getOrCreateUserSession();
-    telemetryService.logEvent(DATA_PRODUCT_EVENT.OPEN_SUBSCRIPTIONS_MODAL, {
+    this.logAccessPointGroupEvent(
+      telemetryService,
+      DATA_PRODUCT_EVENT.OPEN_SUBSCRIPTIONS_MODAL,
       dataProduct,
       accessPointGroup,
-      ...session,
-    });
+    );
+  }
+
+  static logEvent_OpenManageComputesModal(
+    telemetryService: TelemetryService,
+    dataProduct: string,
+    accessPointGroup: string,
+  ): void {
+    this.logAccessPointGroupEvent(
+      telemetryService,
+      DATA_PRODUCT_EVENT.OPEN_MANAGE_COMPUTES_MODAL,
+      dataProduct,
+      accessPointGroup,
+    );
   }
 
   static logEvent_OpenCreateSubscriptionDialog(

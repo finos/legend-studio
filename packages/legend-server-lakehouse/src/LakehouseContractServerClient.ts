@@ -51,12 +51,40 @@ import type {
 } from '@finos/legend-graph';
 import {
   AbstractServerClient,
+  isObject,
+  isString,
+  NetworkClientError,
   type PlainObject,
   type ServerClientConfig,
 } from '@finos/legend-shared';
 import type { LakehouseConsumerGrantResponse } from './models/ConsumerGrants.js';
+import type {
+  LakehouseAccessPointGroupComputes,
+  LakehouseAccessPointGroupRef,
+  LakehouseComputeResourceGrantRequest,
+  LakehouseComputeResourceGrantResponse,
+} from './models/ComputeResourceGrant.js';
 
 export type LakehouseContractServerClientConfig = ServerClientConfig;
+
+// the infrastructure server returns `{ error }`, which NetworkClientError doesn't read
+const withInfrastructureErrorMessage = async <T>(
+  request: Promise<T>,
+): Promise<T> => {
+  try {
+    return await request;
+  } catch (error) {
+    if (
+      error instanceof NetworkClientError &&
+      isObject(error.payload) &&
+      'error' in error.payload &&
+      isString(error.payload.error)
+    ) {
+      error.message = error.payload.error;
+    }
+    throw error;
+  }
+};
 
 export class LakehouseContractServerClient extends AbstractServerClient {
   // auth
@@ -693,5 +721,40 @@ export class LakehouseContractServerClient extends AbstractServerClient {
       `${this.baseUrl}/referenceData/dataOwner/deploymentId/${deploymentId}`,
       {},
       this._token(token),
+    );
+
+  // ------------------------------------------- Compute Resources -------------------------------------------
+
+  private _computeResource = (): string =>
+    `${this.baseUrl}/infrastructure/computeResource`;
+
+  /**
+   * For each access point group: the user's linkable computes, plus the
+   * computes already linked to it if the user is a member of it
+   */
+  getAccessPointGroupComputes = (
+    accessPointGroups: LakehouseAccessPointGroupRef[],
+    token: string | undefined,
+  ): Promise<PlainObject<LakehouseAccessPointGroupComputes>[]> =>
+    withInfrastructureErrorMessage(
+      this.post(
+        `${this._computeResource()}/fetchApgComputeResources`,
+        accessPointGroups,
+        {},
+        this._token(token),
+      ),
+    );
+
+  createComputeResourceGrant = (
+    input: LakehouseComputeResourceGrantRequest,
+    token: string | undefined,
+  ): Promise<PlainObject<LakehouseComputeResourceGrantResponse>> =>
+    withInfrastructureErrorMessage(
+      this.post(
+        `${this._computeResource()}/createGrant`,
+        input,
+        {},
+        this._token(token),
+      ),
     );
 }

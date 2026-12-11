@@ -15,6 +15,7 @@
  */
 
 import { observer } from 'mobx-react-lite';
+import { flowResult } from 'mobx';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Button,
@@ -44,6 +45,7 @@ import {
   buildContractErrorsRoot,
 } from './DataContract/DataAccessRequestViewer.js';
 import { DataProductSubscriptionViewer } from './Subscriptions/DataProductSubscriptionsViewer.js';
+import { DataProductManageComputesDialog } from './DataProductManageComputesDialog.js';
 import { DataProductTelemetryHelper } from '../../__lib__/DataProductTelemetryHelper.js';
 
 /**
@@ -67,6 +69,8 @@ export const DataProductAPGAccessRequestControl = observer(
       dataAccessState.dataAccessRequestViewerState;
 
     const [showSubscriptionsModal, setShowSubscriptionsModal] = useState(false);
+    const [showManageComputesModal, setShowManageComputesModal] =
+      useState(false);
     const [isEntitledButtonGroupMenuOpen, setIsEntitledButtonGroupMenuOpen] =
       useState(false);
     const requestAccessButtonGroupRef = useRef<HTMLDivElement | null>(null);
@@ -138,6 +142,21 @@ export const DataProductAPGAccessRequestControl = observer(
         apgState.apg.id,
       );
       setShowSubscriptionsModal(true);
+    };
+
+    const handleManageComputesClick = (): void => {
+      DataProductTelemetryHelper.logEvent_OpenManageComputesModal(
+        dataAccessState.applicationStore.telemetryService,
+        dataAccessState.dataProductViewerState.product.path,
+        apgState.apg.id,
+      );
+      flowResult(
+        apgState.fetchComputes(
+          dataAccessState.lakehouseContractServerClient,
+          tokenProvider(),
+        ),
+      ).catch(dataAccessState.applicationStore.alertUnhandledError);
+      setShowManageComputesModal(true);
     };
 
     const renderAccess = (val: AccessPointGroupAccess): React.ReactNode => {
@@ -288,6 +307,16 @@ export const DataProductAPGAccessRequestControl = observer(
             >
               Manage Subscriptions
             </MenuItem>
+            {dataAccessState.enableManageComputes && (
+              <MenuItem
+                onClick={() => {
+                  handleManageComputesClick();
+                  setIsEntitledButtonGroupMenuOpen(false);
+                }}
+              >
+                Manage Computes
+              </MenuItem>
+            )}
           </Menu>
         </>
       );
@@ -364,6 +393,15 @@ export const DataProductAPGAccessRequestControl = observer(
             apgState={apgState}
             dataAccessState={dataAccessState}
             onClose={() => setShowSubscriptionsModal(false)}
+          />
+        )}
+        {dataAccessState.enableManageComputes && (
+          <DataProductManageComputesDialog
+            open={showManageComputesModal}
+            onClose={() => setShowManageComputesModal(false)}
+            apgState={apgState}
+            dataAccessState={dataAccessState}
+            tokenProvider={tokenProvider}
           />
         )}
       </>

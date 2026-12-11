@@ -571,6 +571,7 @@ export class LegendMarketplaceProductViewerStore {
             ),
         },
         this.marketplaceBaseStore.permitWorkflowServerClient,
+        { enableManageComputes: true },
       );
       this.setDataProductViewer(dataProductViewerState);
       this.setDataProductDataAccess(dataProductDataAccessState);

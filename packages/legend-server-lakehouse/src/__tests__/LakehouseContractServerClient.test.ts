@@ -15,6 +15,11 @@
  */
 
 import { describe, test, expect, beforeEach } from '@jest/globals';
+import {
+  HttpStatus,
+  NetworkClientError,
+  type PlainObject,
+} from '@finos/legend-shared';
 import { unitTest, createSpy } from '@finos/legend-shared/test';
 import { LakehouseContractServerClient } from '../LakehouseContractServerClient.js';
 import { V1_EntitlementsLakehouseEnvironmentType } from '@finos/legend-graph';
@@ -171,6 +176,87 @@ describe('LakehouseContractServerClient', () => {
       );
 
       expect(result.dataProducts).toEqual([]);
+    });
+  });
+
+  describe(unitTest('compute resource error messages'), () => {
+    const GRANT_REQUEST = {
+      computeUrn: 'urn:compute',
+      engine: 'Snowflake',
+      grantee: {
+        _type: 'APGGrantee' as const,
+        dataProductId: 'dp1',
+        deploymentId: 1,
+        accessPointGroup: 'GROUP1',
+      },
+    };
+    const APG_REFS = [
+      {
+        dataProductName: 'dp1',
+        deploymentId: 1,
+        accessPointGroupName: 'GROUP1',
+      },
+    ];
+    const buildNetworkClientError = (
+      payload: PlainObject,
+    ): NetworkClientError =>
+      new NetworkClientError(
+        {
+          status: HttpStatus.UNAUTHORIZED,
+          statusText: 'Unauthorized',
+          url: 'http://test-server/infrastructure/computeResource/createGrant',
+        } as Response,
+        payload,
+      );
+
+    test(
+      unitTest('uses the error from an infrastructure server response body'),
+      async () => {
+        const error = buildNetworkClientError({
+          error: 'User is not a data owner of the compute',
+        });
+        createSpy(client, 'post').mockRejectedValue(error);
+
+        await expect(
+          client.createComputeResourceGrant(GRANT_REQUEST, 'test-token'),
+        ).rejects.toThrow('User is not a data owner of the compute');
+        expect(error).toBeInstanceOf(NetworkClientError);
+      },
+    );
+
+    test(
+      unitTest('keeps the message when the response body has no error'),
+      async () => {
+        const error = buildNetworkClientError({ message: 'Bad request' });
+        createSpy(client, 'post').mockRejectedValue(error);
+
+        await expect(
+          client.getAccessPointGroupComputes(APG_REFS, 'test-token'),
+        ).rejects.toThrow('Bad request');
+      },
+    );
+
+    test(
+      unitTest(
+        'keeps the message when the response body error is not a string',
+      ),
+      async () => {
+        const error = buildNetworkClientError({ error: { code: 1 } });
+        const message = error.message;
+        createSpy(client, 'post').mockRejectedValue(error);
+
+        await expect(
+          client.getAccessPointGroupComputes(APG_REFS, 'test-token'),
+        ).rejects.toThrow(message);
+      },
+    );
+
+    test(unitTest('rethrows errors that are not network errors'), async () => {
+      createSpy(client, 'post').mockRejectedValue(new Error('Network down'));
+
+      await expect(
+        client.createComputeResourceGrant(GRANT_REQUEST, 'test-token'),
+      ).rejects.toThrow('Network down');
     });
   });
 });

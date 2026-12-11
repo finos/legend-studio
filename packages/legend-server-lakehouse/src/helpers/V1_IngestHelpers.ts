@@ -21,14 +21,19 @@ import {
 } from '@finos/legend-graph';
 import type { IngestDeploymentServerConfig } from '../models/IngestDeploymentServerConfig.js';
 
-export const getIngestDeploymentServerConfigName = (
-  serverConf: IngestDeploymentServerConfig,
+export const getIngestServerUrlEnvironmentName = (
+  ingestServerUrl: string,
 ): string | undefined => {
-  const baseUrl = new URL(serverConf.ingestServerUrl).hostname;
+  const baseUrl = new URL(ingestServerUrl).hostname;
   const subdomain = baseUrl.split('.')[0];
   const parts = subdomain?.split('-');
   return parts?.slice(0, -1).join('-');
 };
+
+export const getIngestDeploymentServerConfigName = (
+  serverConf: IngestDeploymentServerConfig,
+): string | undefined =>
+  getIngestServerUrlEnvironmentName(serverConf.ingestServerUrl);
 
 export enum LakehouseEnvironmentType {
   DEVELOPMENT = 'dev',

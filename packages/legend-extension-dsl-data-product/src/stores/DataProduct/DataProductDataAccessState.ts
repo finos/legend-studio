@@ -145,6 +145,10 @@ export type ContractConsumerTypeRendererConfig = {
   enableForEnterpriseAPGs?: boolean;
 };
 
+export type DataProductDataAccessStateOptions = {
+  enableManageComputes?: boolean | undefined;
+};
+
 export type DataProductDataAccessStateActions = {
   getContractTaskUrl: (contractId: string, taskId: string) => string;
   getDataProductUrl: (dataProductId: string, deploymentId: number) => string;
@@ -170,6 +174,7 @@ export class DataProductDataAccessState {
   readonly lakehousePlatformServerClient: LakehousePlatformServerClient;
   readonly lakehouseIngestServerClient: LakehouseIngestServerClient;
   readonly permitWorkflowServerClient: PermitWorkflowServerClient | undefined;
+  readonly enableManageComputes: boolean;
   readonly graphManagerState: GraphManagerState;
   readonly dataAccessPlugins: DataProductDataAccess_LegendApplicationPlugin_Extension[];
   private dataRequestsPromise: Promise<V1_DataRequest[]> | undefined;
@@ -231,6 +236,7 @@ export class DataProductDataAccessState {
     dataAccessPlugins: DataProductDataAccess_LegendApplicationPlugin_Extension[],
     actions: DataProductDataAccessStateActions,
     permitWorkflowServerClient?: PermitWorkflowServerClient | undefined,
+    options?: DataProductDataAccessStateOptions,
   ) {
     makeObservable(this, {
       associatedContracts: observable,
@@ -281,6 +287,7 @@ export class DataProductDataAccessState {
     this.lakehousePlatformServerClient = lakehousePlatformServerClient;
     this.lakehouseIngestServerClient = lakehouseIngestServerClient;
     this.permitWorkflowServerClient = permitWorkflowServerClient;
+    this.enableManageComputes = options?.enableManageComputes ?? false;
     this.graphManagerState = this.dataProductViewerState.graphManagerState;
     this.dataAccessPlugins = dataAccessPlugins;
 
