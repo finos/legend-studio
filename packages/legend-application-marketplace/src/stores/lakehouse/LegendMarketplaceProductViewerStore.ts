@@ -110,6 +110,12 @@ import { LegendMarketplaceTelemetryHelper } from '../../__lib__/LegendMarketplac
 
 const ARTIFACT_GENERATION_DATA_PRODUCT_KEY = 'dataProduct';
 
+export type DataProductEnvironmentMismatch = {
+  currentEnvLabel: string;
+  /** The Marketplace the product is live in, when this one is linked to it */
+  adjacentEnv: { label: string; url: string } | undefined;
+};
+
 export class LegendMarketplaceProductViewerStore {
   readonly marketplaceBaseStore: LegendMarketplaceBaseStore;
   dataProductViewer: DataProductViewerState | undefined;
@@ -119,6 +125,11 @@ export class LegendMarketplaceProductViewerStore {
   legacyDataProductViewer: DataSpaceViewerState | undefined;
 
   readonly loadingProductState = ActionState.create();
+  /**
+   * Set when the requested data product lives in another environment than the
+   * one this Marketplace serves, in which case it is not loaded.
+   */
+  environmentMismatch: DataProductEnvironmentMismatch | undefined;
 
   constructor(marketplaceBaseStore: LegendMarketplaceBaseStore) {
     this.marketplaceBaseStore = marketplaceBaseStore;
@@ -128,6 +139,8 @@ export class LegendMarketplaceProductViewerStore {
       dataProductDataAccess: observable,
       terminalProductViewer: observable,
       legacyDataProductViewer: observable,
+      environmentMismatch: observable,
+      setEnvironmentMismatch: action,
       setDataProductViewer: action,
       setDataProductDataAccess: action,
       setTerminalProductDataAccess: action,
@@ -138,6 +151,12 @@ export class LegendMarketplaceProductViewerStore {
       initWithSDLCProduct: flow,
       initWithLegacyProduct: flow,
     });
+  }
+
+  setEnvironmentMismatch(
+    val: DataProductEnvironmentMismatch | undefined,
+  ): void {
+    this.environmentMismatch = val;
   }
 
   setDataProductViewer(val: DataProductViewerState | undefined): void {
@@ -225,6 +244,7 @@ export class LegendMarketplaceProductViewerStore {
   ): GeneratorFn<void> {
     try {
       this.loadingProductState.inProgress();
+      this.setEnvironmentMismatch(undefined);
 
       const rawResponse =
         (yield this.marketplaceBaseStore.lakehouseContractServerClient.getDataProductByIdAndDID(
@@ -249,6 +269,48 @@ export class LegendMarketplaceProductViewerStore {
       const entitlementsDataProductDetails = guaranteeNonNullable(
         fetchedDataProductDetails[0],
       );
+
+      // A data product only resolves in the Marketplace of its own environment
+      // (e.g. a prod-parallel product must not open from the prod Marketplace)
+      const productEnvironment =
+        entitlementsDataProductDetails.lakehouseEnvironment?.type;
+      if (
+        productEnvironment &&
+        !this.marketplaceBaseStore.envState
+          .supportedClassifications()
+          .includes(productEnvironment)
+      ) {
+        const currentEnvLabel = this.marketplaceBaseStore.envState.label;
+        const adjacentEnvUrl =
+          this.marketplaceBaseStore.applicationStore.config.adjacentEnvUrl;
+        const adjacentEnvState = this.marketplaceBaseStore.adjacentEnvState;
+        const productIsInAdjacentEnv =
+          adjacentEnvUrl !== undefined &&
+          adjacentEnvState
+            ?.supportedClassifications()
+            .includes(productEnvironment);
+        this.setEnvironmentMismatch({
+          currentEnvLabel,
+          adjacentEnv:
+            productIsInAdjacentEnv && adjacentEnvState
+              ? {
+                  label: adjacentEnvState.label,
+                  url: `${adjacentEnvUrl}${generateLakehouseDataProductPath(dataProductId, deploymentId)}`,
+                }
+              : undefined,
+        });
+        this.loadingProductState.fail();
+        LegendMarketplaceTelemetryHelper.logEvent_LoadDataProduct(
+          this.marketplaceBaseStore.applicationStore.telemetryService,
+          {
+            dataProductId,
+            deploymentId,
+            environmentClassification: productEnvironment,
+          },
+          `Data product ${dataProductId} (DID ${deploymentId}) belongs to ${productEnvironment}, not ${currentEnvLabel}`,
+        );
+        return;
+      }
 
       // Create graph manager state
       const graphManagerState = new GraphManagerState(
