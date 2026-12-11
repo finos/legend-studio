@@ -1,5 +1,11 @@
 # @finos/legend-server-marketplace
 
+## 0.2.33
+
+### Patch Changes
+
+- [#6022](https://github.com/finos/legend-studio/pull/6022) [`5bc9a6a`](https://github.com/finos/legend-studio/commit/5bc9a6a7ca290bfeba982e215dcdbf4e3f870762) ([@nguyenqchi](https://github.com/nguyenqchi)) - Sort DataSpace and Lakehouse Access search results on the server so the order holds across pages, instead of only within the current page.
+
 ## 0.2.32
 
 ## 0.2.31

@@ -1,5 +1,7 @@
 # @finos/legend-code-editor
 
+## 2.0.225
+
 ## 2.0.224
 
 ## 2.0.223

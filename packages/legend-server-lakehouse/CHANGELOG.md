@@ -1,5 +1,11 @@
 # @finos/legend-server-lakehouse
 
+## 0.4.15
+
+### Patch Changes
+
+- [#6032](https://github.com/finos/legend-studio/pull/6032) [`dd643f3`](https://github.com/finos/legend-studio/commit/dd643f3e06cfce411fe4b621f7e60d3c38e7136f) ([@ad-gs](https://github.com/ad-gs)) - Added Manage Computes to the access point group menu in the marketplace data product viewer, to link your computes to the access point group. It shows the environment of each compute.
+
 ## 0.4.14
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @finos/legend-application-studio
 
+## 28.22.18
+
+### Patch Changes
+
+- [#6021](https://github.com/finos/legend-studio/pull/6021) [`8ddf95b`](https://github.com/finos/legend-studio/commit/8ddf95bbd30a02af55d80bb61e26733239d68935) ([@kelly-thai](https://github.com/kelly-thai)) - Bump `dompurify` to 3.5.0, `node-forge` to 1.4.1, `react` and `react-dom` to 19.0.9, `cross-spawn` to 6.0.7 / 7.1.0, and `tar` to 7.5.23 to fix security vulnerabilities.
+
+- [#6023](https://github.com/finos/legend-studio/pull/6023) [`63b9ec5`](https://github.com/finos/legend-studio/commit/63b9ec52c1e0ba9e79d8ef778fb357ba18949467) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Local mode: the function activators' list (`functionActivator/list`), which the editor asks when it opens a project, can go to a local engine, the first call outside `pure/v1/` that can. A call outside `pure/v1/` goes local only if Studio lists it (`LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1`), and the deployment and the engine list it too; it is named by its path below the engine's base URL. The current user stays on the engine server, as Studio uses it as the user's id there.
+
 ## 28.22.17
 
 ## 28.22.16

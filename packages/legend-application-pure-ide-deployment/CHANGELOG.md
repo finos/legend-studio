@@ -1,5 +1,11 @@
 # @finos/legend-application-pure-ide-deployment
 
+## 13.295.0
+
+### Patch Changes
+
+- [#6021](https://github.com/finos/legend-studio/pull/6021) [`8ddf95b`](https://github.com/finos/legend-studio/commit/8ddf95bbd30a02af55d80bb61e26733239d68935) ([@kelly-thai](https://github.com/kelly-thai)) - Bump `dompurify` to 3.5.0, `node-forge` to 1.4.1, `react` and `react-dom` to 19.0.9, `cross-spawn` to 6.0.7 / 7.1.0, and `tar` to 7.5.23 to fix security vulnerabilities.
+
 ## 13.294.0
 
 ## 13.293.0
