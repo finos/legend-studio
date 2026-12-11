@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { describe, jest, test } from '@jest/globals';
+import { describe, expect, jest, test } from '@jest/globals';
 import { screen } from '@testing-library/react';
 import {
   TEST__provideMockLegendMarketplaceBaseStore,
@@ -22,7 +22,10 @@ import {
 } from '../../components/__test-utils__/LegendMarketplaceStoreTestUtils.js';
 import { type PlainObject, guaranteeNonNullable } from '@finos/legend-shared';
 import type { Entity } from '@finos/legend-storage';
-import { type V1_EntitlementsDataProductDetailsResponse } from '@finos/legend-graph';
+import {
+  type V1_EntitlementsDataProductDetailsResponse,
+  V1_EntitlementsLakehouseEnvironmentType,
+} from '@finos/legend-graph';
 import {
   mockAdHocDataProductPMCD,
   mockEntitlementsAdHocDataProduct,
@@ -55,17 +58,47 @@ enum MOCK_DataProductId {
 const setupLakehouseDataProductTest = async (
   dataProductId: MOCK_DataProductId,
   deploymentId: number,
+  options?: {
+    dataProductEnv?: string;
+    adjacentEnvUrl?: string;
+    productEnvironment?: V1_EntitlementsLakehouseEnvironmentType;
+  },
 ) => {
-  const mockedStore = await TEST__provideMockLegendMarketplaceBaseStore();
+  const mockedStore = await TEST__provideMockLegendMarketplaceBaseStore({
+    dataProductEnv: options?.dataProductEnv,
+    adjacentEnvUrl: options?.adjacentEnvUrl,
+  });
+  const withEnvironment = (
+    response: typeof mockEntitlementsAdHocDataProduct,
+  ): typeof mockEntitlementsAdHocDataProduct => {
+    const productEnvironment = options?.productEnvironment;
+    if (!productEnvironment) {
+      return response;
+    }
+    return {
+      ...response,
+      dataProducts: response.dataProducts?.map((product) => ({
+        ...product,
+        lakehouseEnvironment: {
+          ...product.lakehouseEnvironment,
+          type: productEnvironment,
+        },
+      })),
+    } as typeof mockEntitlementsAdHocDataProduct;
+  };
 
   createSpy(
     mockedStore.lakehouseContractServerClient,
     'getDataProductByIdAndDID',
   ).mockImplementation(async (_dataProductId: string) => {
     if (_dataProductId === MOCK_DataProductId.MOCK_SDLC_DATAPRODUCT) {
-      return mockEntitlementsSDLCDataProduct as unknown as PlainObject<V1_EntitlementsDataProductDetailsResponse>;
+      return withEnvironment(
+        mockEntitlementsSDLCDataProduct as unknown as typeof mockEntitlementsAdHocDataProduct,
+      ) as unknown as PlainObject<V1_EntitlementsDataProductDetailsResponse>;
     } else if (_dataProductId === MOCK_DataProductId.MOCK_ADHOC_DATAPRODUCT) {
-      return mockEntitlementsAdHocDataProduct as unknown as PlainObject<V1_EntitlementsDataProductDetailsResponse>;
+      return withEnvironment(
+        mockEntitlementsAdHocDataProduct,
+      ) as unknown as PlainObject<V1_EntitlementsDataProductDetailsResponse>;
     } else {
       return {} as PlainObject<V1_EntitlementsDataProductDetailsResponse>;
     }
@@ -154,6 +187,68 @@ describe('LakehouseDataProduct', () => {
       screen.getByText('Test ad-hoc access point group');
       await screen.findByText('test_view');
       await screen.findByText('No description to provide');
+    });
+  });
+
+  describe('Environment isolation', () => {
+    test('Does not load a prod-parallel data product in the prod Marketplace and points to the prod-parallel Marketplace', async () => {
+      await setupLakehouseDataProductTest(
+        MOCK_DataProductId.MOCK_ADHOC_DATAPRODUCT,
+        2222,
+        {
+          dataProductEnv: 'prod',
+          adjacentEnvUrl: 'https://prod-par.example.com',
+          productEnvironment:
+            V1_EntitlementsLakehouseEnvironmentType.PRODUCTION_PARALLEL,
+        },
+      );
+
+      await screen.findByText('Data Product not found');
+      screen.getByText(
+        /This data product is not available in the Prod Marketplace/,
+      );
+      screen.getByText(/It is live in the Prod-Parallel Marketplace/);
+      expect(
+        screen.getByRole('link', { name: 'Open it in Prod-Parallel' }),
+      ).toHaveProperty(
+        'href',
+        'https://prod-par.example.com/dataProduct/deployed/MOCK_ADHOC_DATAPRODUCT/2222',
+      );
+      expect(screen.queryByText('Mock Ad-Hoc Data Product')).toBeNull();
+    });
+
+    test('Does not load a prod data product in the prod-parallel Marketplace', async () => {
+      await setupLakehouseDataProductTest(
+        MOCK_DataProductId.MOCK_ADHOC_DATAPRODUCT,
+        2222,
+        {
+          dataProductEnv: 'prod-par',
+          adjacentEnvUrl: 'https://prod.example.com',
+          productEnvironment:
+            V1_EntitlementsLakehouseEnvironmentType.PRODUCTION,
+        },
+      );
+
+      await screen.findByText('Data Product not found');
+      screen.getByText(
+        /This data product is not available in the Prod-Parallel Marketplace/,
+      );
+      screen.getByRole('link', { name: 'Open it in Prod' });
+    });
+
+    test('Does not load a mismatched data product and offers no link when there is no adjacent environment URL', async () => {
+      await setupLakehouseDataProductTest(
+        MOCK_DataProductId.MOCK_ADHOC_DATAPRODUCT,
+        2222,
+        {
+          dataProductEnv: 'prod',
+          productEnvironment:
+            V1_EntitlementsLakehouseEnvironmentType.PRODUCTION_PARALLEL,
+        },
+      );
+
+      await screen.findByText('Data Product not found');
+      expect(screen.queryByRole('link')).toBeNull();
     });
   });
 });

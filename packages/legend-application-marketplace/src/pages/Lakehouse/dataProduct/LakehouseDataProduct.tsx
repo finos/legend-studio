@@ -32,6 +32,7 @@ import { useParams } from '@finos/legend-application/browser';
 import { guaranteeNonNullable } from '@finos/legend-shared';
 import { useAuth } from 'react-oidc-context';
 import { LegendMarketplacePage } from '../../LegendMarketplacePage.js';
+import { LegendMarketplaceNotFoundScreen } from '../../LegendMarketplaceNotFoundScreen.js';
 import { ProductViewer } from '@finos/legend-extension-dsl-data-product';
 
 export const LakehouseDataProduct = withLegendMarketplaceProductViewerStore(
@@ -65,6 +66,26 @@ export const LakehouseDataProduct = withLegendMarketplaceProductViewerStore(
         >
           <CubesLoadingIndicatorIcon />
         </CubesLoadingIndicator>
+        {productViewerStore.environmentMismatch && (
+          <LegendMarketplaceNotFoundScreen title="Data Product not found">
+            This data product is not available in the{' '}
+            {productViewerStore.environmentMismatch.currentEnvLabel} Marketplace
+            {productViewerStore.environmentMismatch.adjacentEnv && (
+              <>
+                . It is live in the{' '}
+                {productViewerStore.environmentMismatch.adjacentEnv.label}{' '}
+                Marketplace.{' '}
+                <a
+                  className="not-found-screen__text-content__detail__url"
+                  href={productViewerStore.environmentMismatch.adjacentEnv.url}
+                >
+                  Open it in{' '}
+                  {productViewerStore.environmentMismatch.adjacentEnv.label}
+                </a>
+              </>
+            )}
+          </LegendMarketplaceNotFoundScreen>
+        )}
         {productViewerStore.dataProductViewer && (
           <ProductViewer
             productViewerState={productViewerStore.dataProductViewer}

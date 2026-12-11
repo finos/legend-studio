@@ -84,6 +84,11 @@
   color: var(--color-blue-40);
 }
 
+a.not-found-screen__text-content__detail__url {
+  margin: 0;
+  text-decoration: underline;
+}
+
 .not-found-screen__icon__shadow__inner {
   fill: var(--color-dark-grey-100);
   animation: shadowgrow 0.9s alternate ease infinite !important;

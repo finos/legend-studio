@@ -19,7 +19,6 @@ import { observer } from 'mobx-react-lite';
 import {
   CubesLoadingIndicator,
   CubesLoadingIndicatorIcon,
-  GhostIcon,
 } from '@finos/legend-art';
 import {
   useApplicationStore,
@@ -56,6 +55,7 @@ import type { User } from 'oidc-client-ts';
 import type { LegendMarketplaceOidcConfig } from './LegendMarketplaceApplicationConfig.js';
 import { MarketplaceLakehouseHeader } from '../components/Header/LegendMarketplaceHeader.js';
 import { LegendMarketplacePage } from '../pages/LegendMarketplacePage.js';
+import { LegendMarketplaceNotFoundScreen } from '../pages/LegendMarketplaceNotFoundScreen.js';
 import { CartToast } from '../components/Toast/CartToast.js';
 import { FeedbackWidget } from '../components/Feedback/FeedbackWidget.js';
 import { flowResult } from 'mobx';
@@ -223,38 +223,15 @@ const NotFoundPage = observer(() => {
 
   return (
     <LegendMarketplacePage className="legend-marketplace__not-found">
-      <div className="not-found-screen not-found-screen--no-documentation">
-        <div className="not-found-screen__icon">
-          <div className="not-found-screen__icon__ghost">
-            <GhostIcon />
-          </div>
-          <div className="not-found-screen__icon__shadow">
-            <svg viewBox="0 0 600 400">
-              <g transform="translate(300 200)">
-                <ellipse
-                  className="not-found-screen__icon__shadow__inner"
-                  rx="320"
-                  ry="80"
-                ></ellipse>
-              </g>
-            </svg>
-          </div>
-        </div>
-        <div className="not-found-screen__text-content">
-          <div className="not-found-screen__text-content__title">
-            404. Not Found
-          </div>
-          <div className="not-found-screen__text-content__detail">
-            The requested URL
-            <span className="not-found-screen__text-content__detail__url">
-              {applicationStore.navigationService.navigator.generateAddress(
-                currentPath,
-              )}
-            </span>
-            was not found in the application
-          </div>
-        </div>
-      </div>
+      <LegendMarketplaceNotFoundScreen title="404. Not Found">
+        The requested URL
+        <span className="not-found-screen__text-content__detail__url">
+          {applicationStore.navigationService.navigator.generateAddress(
+            currentPath,
+          )}
+        </span>
+        was not found in the application
+      </LegendMarketplaceNotFoundScreen>
     </LegendMarketplacePage>
   );
 });

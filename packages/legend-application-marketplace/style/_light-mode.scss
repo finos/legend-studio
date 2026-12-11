@@ -861,6 +861,19 @@
     }
   }
 
+  // Not Found
+  .not-found-screen__icon__ghost svg {
+    color: var(--color-hclight-grey-60);
+  }
+
+  .not-found-screen__icon__shadow__inner {
+    fill: var(--color-hclight-grey-30);
+  }
+
+  .not-found-screen__text-content__title {
+    color: var(--color-hclight-grey-90);
+  }
+
   // Vendor Data Page
   .legend-marketplace-vendor-data {
     color: var(--color-hclight-grey-90);
