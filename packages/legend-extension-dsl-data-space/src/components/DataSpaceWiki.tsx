@@ -24,6 +24,7 @@ import {
 } from './DataSpaceDescription.js';
 import { DataSpaceLakehouseAccess } from './DataSpaceLakehouseAccess.js';
 import { RelatedDataSpaces } from './DataSpaceRelatedDataSpaces.js';
+import { DataSpaceTopics } from './DataSpaceTopics.js';
 import { useEffect } from 'react';
 import { ModelsDocumentation } from '@finos/legend-lego/model-documentation';
 import { DiagramViewer } from '@finos/legend-extension-dsl-diagram';
@@ -63,6 +64,7 @@ export const DataSpaceWiki = observer(
     return (
       <div className="data-space__viewer__wiki">
         <DataSpaceWikiBadges dataSpaceViewerState={dataSpaceViewerState} />
+        <DataSpaceTopics dataSpaceViewerState={dataSpaceViewerState} />
         <DataSpaceDescription dataSpaceViewerState={dataSpaceViewerState} />
         <DataSpaceLakehouseAccess dataSpaceViewerState={dataSpaceViewerState} />
         <DiagramViewer

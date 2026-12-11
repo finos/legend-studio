@@ -76,6 +76,7 @@ import {
   EXTERNAL_APPLICATION_NAVIGATION__generateDataSpaceQueryEditorUrl,
   EXTERNAL_APPLICATION_NAVIGATION__generateStudioSDLCProjectViewUrl,
   generateLakehouseDataProductPath,
+  generateLakehouseSearchResultsRoute,
   generateContractPagePath,
   generatePermitDataAccessRequestPagePath,
   TEMP_LEGACY_DATA_SPACE_PATH_PREFIX,
@@ -1052,6 +1053,10 @@ export class LegendMarketplaceProductViewerStore {
                 ),
               );
             },
+            generateTopicUrl: (topic: string): string =>
+              this.marketplaceBaseStore.applicationStore.navigationService.navigator.generateAddress(
+                generateLakehouseSearchResultsRoute(undefined, false, [topic]),
+              ),
             mappingProviderAccessConfig: {
               depotServerClient: this.marketplaceBaseStore.depotServerClient,
               engineServerClient: this.marketplaceBaseStore.engineServerClient,

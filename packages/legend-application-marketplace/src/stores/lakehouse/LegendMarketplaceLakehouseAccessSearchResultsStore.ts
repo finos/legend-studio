@@ -38,6 +38,7 @@ import type { V1_PureGraphManager } from '@finos/legend-graph';
 import type { LegendMarketplaceBaseStore } from '../LegendMarketplaceBaseStore.js';
 import type { ProductCardState } from './dataProducts/ProductCardState.js';
 import { LEGEND_MARKETPLACE_APP_EVENT } from '../../__lib__/LegendMarketplaceAppEvent.js';
+import { splitMultiValueFilterInput } from '../../utils/SearchUtils.js';
 import {
   LEGEND_MARKETPLACE_PAGE,
   LegendMarketplaceTelemetryHelper,
@@ -318,11 +319,9 @@ export class LegendMarketplaceLakehouseAccessSearchResultsStore {
     if (trimmedValue.length === 0) {
       return;
     }
-    trimmedValue
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-      .forEach((part) => this.selectedDeploymentIds.add(part));
+    splitMultiValueFilterInput(trimmedValue).forEach((part) =>
+      this.selectedDeploymentIds.add(part),
+    );
     LegendMarketplaceTelemetryHelper.logEvent_ApplySearchFilter(
       this.marketplaceBaseStore.applicationStore.telemetryService,
       'deployment_id',

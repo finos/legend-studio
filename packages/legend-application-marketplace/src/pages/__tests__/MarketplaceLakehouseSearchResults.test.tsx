@@ -86,6 +86,7 @@ const setupTestComponent = async (
   query: string,
   dataProductEnv: 'prod' | 'prod-par' | 'dev',
   useProducerSearch?: boolean,
+  extraSearchParams: Record<string, string> = {},
 ) => {
   const MOCK__baseStore = await TEST__provideMockLegendMarketplaceBaseStore({
     dataProductEnv,
@@ -94,6 +95,7 @@ const setupTestComponent = async (
     new URLSearchParams({
       query,
       ...(useProducerSearch ? { useProducerSearch: 'true' } : {}),
+      ...extraSearchParams,
     }),
     mockSetSearchParams,
   ]);
@@ -1777,6 +1779,657 @@ describe('MarketplaceLakehouseSearchResults', () => {
         container.textContent?.includes('Unknown'),
       );
       expect(hasUndefined).toBe(false);
+    });
+  });
+
+  describe('Topics Filter', () => {
+    const getFilterPanel = () =>
+      within(
+        document.querySelector(
+          '.marketplace-search-filters-panel',
+        ) as HTMLElement,
+      );
+
+    const applyTopic = async (value: string) => {
+      const topicInput = screen.getByLabelText('Topics');
+      await act(async () => {
+        fireEvent.change(topicInput, { target: { value } });
+        fireEvent.keyDown(topicInput, { key: 'Enter' });
+        await flushMicrotasks();
+      });
+    };
+
+    const removeTopicChip = async (topic: string) => {
+      const chip = guaranteeNonNullable(
+        getFilterPanel().getByText(topic).closest('.MuiChip-root'),
+      ) as HTMLElement;
+      await act(async () => {
+        fireEvent.click(
+          guaranteeNonNullable(chip.querySelector('.MuiChip-deleteIcon')),
+        );
+        await flushMicrotasks();
+      });
+    };
+
+    /** Replays the `setSearchParams` calls, as the mocked URL never changes itself. */
+    const replayUrlUpdates = (
+      initialUrlParams: Record<string, string>,
+    ): URLSearchParams[] => {
+      let params = new URLSearchParams(initialUrlParams);
+      return mockSetSearchParams.mock.calls.map(([update]) => {
+        params = (update as (previous: URLSearchParams) => URLSearchParams)(
+          params,
+        );
+        return params;
+      });
+    };
+
+    const searchFor = async (query: string) => {
+      fireEvent.change(screen.getByDisplayValue('data'), {
+        target: { value: query },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByTitle('Search'));
+        await flushMicrotasks();
+      });
+    };
+
+    test('renders a Topics section', async () => {
+      await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+
+      expect(getFilterPanel().getByText('Topics')).toBeDefined();
+      expect(screen.getByLabelText('Topics')).toBeDefined();
+    });
+
+    test('applying a topic re-searches with a topics filter and renders it as a chip', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await applyTopic('ESG');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        ['topics=ESG'],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().getByText('ESG')).toBeDefined();
+      expect(screen.getByLabelText<HTMLInputElement>('Topics').value).toBe('');
+    });
+
+    test('applying a topic with Enter keeps the focus in the box, for the next one', async () => {
+      await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      const topicInput = screen.getByLabelText<HTMLInputElement>('Topics');
+      act(() => topicInput.focus());
+
+      await applyTopic('ESG');
+
+      expect(getFilterPanel().getByText('ESG')).toBeDefined();
+      expect(document.activeElement).toBe(topicInput);
+    });
+
+    test('says how to apply a topic in the box itself, with no helper text below it', async () => {
+      await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+
+      expect(
+        screen.getByLabelText<HTMLInputElement>('Topics').placeholder,
+      ).toMatch(/press Enter/i);
+      expect(screen.queryByText(/click away/i)).toBeNull();
+    });
+
+    test('does not apply a topic, or search, when the box loses focus', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      const topicInput = screen.getByLabelText<HTMLInputElement>('Topics');
+      await act(async () => {
+        fireEvent.change(topicInput, { target: { value: 'ESG' } });
+        fireEvent.blur(topicInput);
+        await flushMicrotasks();
+      });
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).not.toHaveBeenCalled();
+      expect(getFilterPanel().queryByText('ESG')).toBeNull();
+      expect(topicInput.value).toBe('ESG');
+    });
+
+    test('Clear all with a topic still being typed runs one search, with no topics', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await applyTopic('Credit Risk');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      // clicking Clear all blurs the box first
+      const topicInput = screen.getByLabelText('Topics');
+      await act(async () => {
+        fireEvent.change(topicInput, { target: { value: 'ESG' } });
+        fireEvent.blur(topicInput);
+        fireEvent.click(getFilterPanel().getByText('Clear all'));
+        await flushMicrotasks();
+      });
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        [],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().queryByText('Credit Risk')).toBeNull();
+      expect(getFilterPanel().queryByText('ESG')).toBeNull();
+    });
+
+    test('does not search when the topic text is blank', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await applyTopic('  , ');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).not.toHaveBeenCalled();
+      expect(getFilterPanel().queryByText('Clear all')).toBeNull();
+    });
+
+    test('does not search again for a topic that is already applied', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await applyTopic('ESG');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await applyTopic('ESG');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).not.toHaveBeenCalled();
+      expect(screen.getByLabelText<HTMLInputElement>('Topics').value).toBe('');
+      expect(getFilterPanel().getAllByText('ESG')).toHaveLength(1);
+    });
+
+    test('comma-separated topics are applied together', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await applyTopic('ESG, Credit Risk');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        ['topics=ESG,Credit Risk'],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().getByText('ESG')).toBeDefined();
+      expect(getFilterPanel().getByText('Credit Risk')).toBeDefined();
+    });
+
+    test('topics combine with other filters', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await act(async () => {
+        fireEvent.click(getFilterPanel().getByText('External'));
+        await flushMicrotasks();
+      });
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await applyTopic('ESG');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        ['data_product_source=External', 'topics=ESG'],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+    });
+
+    test('removing a topic chip re-searches without it', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await applyTopic('ESG');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await removeTopicChip('ESG');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        [],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().queryByText('ESG')).toBeNull();
+    });
+
+    test('clear all resets topics', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await applyTopic('ESG');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await act(async () => {
+        fireEvent.click(getFilterPanel().getByText('Clear all'));
+        await flushMicrotasks();
+      });
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'data',
+        'hybrid',
+        [],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().queryByText('ESG')).toBeNull();
+    });
+
+    test('topics stay applied when searching for something new', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await applyTopic('ESG');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await searchFor('orders');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenLastCalledWith(
+        'orders',
+        'hybrid',
+        ['topics=ESG'],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().getByText('ESG')).toBeDefined();
+      expect(getFilterPanel().getByText('Clear all')).toBeDefined();
+    });
+
+    test('a new search resets the other filters but keeps topics', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await act(async () => {
+        fireEvent.click(getFilterPanel().getByText('External'));
+        await flushMicrotasks();
+      });
+      await applyTopic('ESG');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await searchFor('orders');
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenLastCalledWith(
+        'orders',
+        'hybrid',
+        ['topics=ESG'],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+    });
+
+    describe('Taxonomy counts', () => {
+      type TaxonomyNodeJson = {
+        label: string;
+        count: number;
+        children: TaxonomyNodeJson[];
+      };
+
+      const setNodeCount = (
+        nodes: TaxonomyNodeJson[],
+        label: string,
+        count: number,
+      ): void => {
+        nodes.forEach((node) => {
+          if (node.label === label) {
+            node.count = count;
+          }
+          setNodeCount(node.children, label, count);
+        });
+      };
+
+      /** The prod fixture, with the "Static" taxonomy node's count changed from 2. */
+      const buildResponseWithStaticCount = (
+        count: number,
+      ): PlainObject<DataProductSearchResponse> => {
+        const response = JSON.parse(
+          JSON.stringify(mockProdSearchResultResponse),
+        ) as {
+          filters_metadata: { taxonomy_tree: TaxonomyNodeJson[] };
+        };
+        setNodeCount(response.filters_metadata.taxonomy_tree, 'Static', count);
+        return response as unknown as PlainObject<DataProductSearchResponse>;
+      };
+
+      const getTaxonomyCount = (label: string): string | null | undefined =>
+        getFilterPanel()
+          .getByText(label)
+          .closest('.marketplace-search-filters-panel__tree-node__row')
+          ?.querySelector('.marketplace-search-filters-panel__count')
+          ?.textContent;
+
+      /** Answers `narrowedResponse` for searches whose filters match, else the fixture. */
+      const narrowSearchesWhere = (
+        MOCK__baseStore: Awaited<
+          ReturnType<typeof setupTestComponent>
+        >['MOCK__baseStore'],
+        isNarrowed: (filters: string[]) => boolean,
+        narrowedResponse: PlainObject<DataProductSearchResponse>,
+      ): void => {
+        (
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+        ).mockImplementation(async (...args: unknown[]) =>
+          isNarrowed(args[2] as string[])
+            ? narrowedResponse
+            : mockProdSearchResultResponse,
+        );
+      };
+
+      test('refresh when topics change, and again when they are removed', async () => {
+        const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+        await screen.findByText('4 Data Spaces');
+        expect(getTaxonomyCount('Static')).toBe('2');
+
+        narrowSearchesWhere(
+          MOCK__baseStore,
+          (filters) => filters.some((filter) => filter.startsWith('topics=')),
+          buildResponseWithStaticCount(1),
+        );
+
+        await applyTopic('ESG');
+        await waitFor(() => expect(getTaxonomyCount('Static')).toBe('1'));
+
+        await removeTopicChip('ESG');
+        await waitFor(() => expect(getTaxonomyCount('Static')).toBe('2'));
+      });
+
+      test('refresh when a topic is added to the topics already applied', async () => {
+        const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+        await screen.findByText('4 Data Spaces');
+        await applyTopic('ESG');
+        narrowSearchesWhere(
+          MOCK__baseStore,
+          (filters) => filters.includes('topics=ESG,Credit Risk'),
+          buildResponseWithStaticCount(0),
+        );
+
+        await applyTopic('Credit Risk');
+
+        // A node with no matches is no longer given a count.
+        await waitFor(() => expect(getTaxonomyCount('Static')).toBeUndefined());
+      });
+
+      test('are not refreshed when only another filter changes', async () => {
+        const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+        await screen.findByText('4 Data Spaces');
+        narrowSearchesWhere(
+          MOCK__baseStore,
+          (filters) => filters.includes('data_product_source=External'),
+          buildResponseWithStaticCount(1),
+        );
+        (
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+        ).mockClear();
+
+        await act(async () => {
+          fireEvent.click(getFilterPanel().getByText('External'));
+          await flushMicrotasks();
+        });
+
+        expect(
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+        ).toHaveBeenCalledWith(
+          'data',
+          'hybrid',
+          ['data_product_source=External'],
+          12,
+          1,
+          false,
+          RELEVANCE_SORT,
+        );
+        // the backend doesn't apply source filters to taxonomy counts
+        expect(getTaxonomyCount('Static')).toBe('2');
+      });
+    });
+
+    describe('URL', () => {
+      test('topics carried in the URL narrow the first search and show as chips', async () => {
+        const { MOCK__baseStore } = await setupTestComponent(
+          'data',
+          'prod',
+          false,
+          { topics: 'ESG,Credit Risk' },
+        );
+
+        await screen.findByText('4 Data Spaces');
+
+        // applied before the first search, not after it
+        expect(
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+        ).toHaveBeenCalledTimes(1);
+        expect(
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+        ).toHaveBeenCalledWith(
+          'data',
+          'hybrid',
+          ['topics=ESG,Credit Risk'],
+          12,
+          1,
+          false,
+          RELEVANCE_SORT,
+        );
+        expect(getFilterPanel().getByText('ESG')).toBeDefined();
+        expect(getFilterPanel().getByText('Credit Risk')).toBeDefined();
+        expect(getFilterPanel().getByText('Clear all')).toBeDefined();
+      });
+
+      test('ignores blank and duplicate topics carried in the URL', async () => {
+        const { MOCK__baseStore } = await setupTestComponent(
+          'data',
+          'prod',
+          false,
+          { topics: 'ESG, ,ESG' },
+        );
+
+        await screen.findByText('4 Data Spaces');
+
+        expect(
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+        ).toHaveBeenCalledWith(
+          'data',
+          'hybrid',
+          ['topics=ESG'],
+          12,
+          1,
+          false,
+          RELEVANCE_SORT,
+        );
+        expect(getFilterPanel().getAllByText('ESG')).toHaveLength(1);
+      });
+
+      test('does not add a topics param to the URL when there are no topics', async () => {
+        await setupTestComponent('data', 'prod');
+
+        await screen.findByText('4 Data Spaces');
+        await act(async () => {
+          await flushMicrotasks();
+        });
+
+        const urlParams = replayUrlUpdates({ query: 'data' });
+        expect(urlParams.length).toBeGreaterThan(0);
+        expect(urlParams.every((params) => !params.has('topics'))).toBe(true);
+      });
+
+      test('applying a topic adds it to the URL, keeping the query', async () => {
+        await setupTestComponent('data', 'prod');
+
+        await screen.findByText('4 Data Spaces');
+        mockSetSearchParams.mockClear();
+
+        await applyTopic('ESG, Credit Risk');
+        await act(async () => {
+          await flushMicrotasks();
+        });
+
+        const urlParams = replayUrlUpdates({ query: 'data' }).at(-1);
+        expect(urlParams?.get('topics')).toBe('ESG,Credit Risk');
+        expect(urlParams?.get('query')).toBe('data');
+      });
+
+      test('removing the last topic removes it from the URL, and it does not come back', async () => {
+        await setupTestComponent('data', 'prod', false, { topics: 'ESG' });
+
+        await screen.findByText('4 Data Spaces');
+        mockSetSearchParams.mockClear();
+
+        await removeTopicChip('ESG');
+        await act(async () => {
+          await flushMicrotasks();
+        });
+
+        // the mocked URL still has the topic: it must not be read back
+        expect(getFilterPanel().queryByText('ESG')).toBeNull();
+        const urlParams = replayUrlUpdates({ query: 'data', topics: 'ESG' });
+        expect(urlParams.length).toBeGreaterThan(0);
+        expect(urlParams.at(-1)?.has('topics')).toBe(false);
+        expect(urlParams.at(-1)?.get('query')).toBe('data');
+      });
+
+      test('topics carried in the URL stay applied when searching for something new', async () => {
+        const { MOCK__baseStore } = await setupTestComponent(
+          'data',
+          'prod',
+          false,
+          { topics: 'ESG' },
+        );
+
+        await screen.findByText('4 Data Spaces');
+        (
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+        ).mockClear();
+
+        await searchFor('orders');
+
+        expect(
+          MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+        ).toHaveBeenLastCalledWith(
+          'orders',
+          'hybrid',
+          ['topics=ESG'],
+          12,
+          1,
+          false,
+          RELEVANCE_SORT,
+        );
+        expect(getFilterPanel().getByText('ESG')).toBeDefined();
+      });
+    });
+
+    test('clear all after a new search still removes the topics', async () => {
+      const { MOCK__baseStore } = await setupTestComponent('data', 'prod');
+
+      await screen.findByText('4 Data Spaces');
+      await applyTopic('ESG');
+      await searchFor('orders');
+      (
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch as jest.Mock
+      ).mockClear();
+
+      await act(async () => {
+        fireEvent.click(getFilterPanel().getByText('Clear all'));
+        await flushMicrotasks();
+      });
+
+      expect(
+        MOCK__baseStore.marketplaceServerClient.dataSpaceSearch,
+      ).toHaveBeenCalledWith(
+        'orders',
+        'hybrid',
+        [],
+        12,
+        1,
+        false,
+        RELEVANCE_SORT,
+      );
+      expect(getFilterPanel().queryByText('ESG')).toBeNull();
     });
   });
 });

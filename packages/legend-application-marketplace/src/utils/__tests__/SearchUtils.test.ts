@@ -22,6 +22,7 @@ import {
   convertEntitlementsDataProductDetailsToSearchResult,
   convertLegacyDataProductToSearchResult,
   convertAutosuggestResultToSearchResult,
+  splitMultiValueFilterInput,
 } from '../SearchUtils.js';
 import {
   type TrendingDataProductEntry,
@@ -592,5 +593,26 @@ describe('generatePathForDataProductSearchResult', () => {
   test('returns undefined for result with no dataProductDetails', () => {
     const result = new DataProductSearchResult();
     expect(generatePathForDataProductSearchResult(result)).toBeUndefined();
+  });
+});
+
+describe('splitMultiValueFilterInput', () => {
+  test.each([
+    ['ESG', ['ESG']],
+    ['ESG, Credit Risk', ['ESG', 'Credit Risk']],
+    ['  12345 ,67890  ', ['12345', '67890']],
+    [' , ,ESG,, ', ['ESG']],
+    ['', []],
+    ['  ,  ', []],
+  ])('splits %p into %p', (value, expected) => {
+    expect(splitMultiValueFilterInput(value)).toEqual(expected);
+  });
+
+  test('keeps values as typed: no case-folding or de-duplication', () => {
+    expect(splitMultiValueFilterInput('ESG,esg,ESG')).toEqual([
+      'ESG',
+      'esg',
+      'ESG',
+    ]);
   });
 });

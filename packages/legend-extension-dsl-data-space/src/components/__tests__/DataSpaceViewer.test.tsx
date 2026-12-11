@@ -21,11 +21,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { ApplicationStoreProvider } from '@finos/legend-application';
 import { integrationTest } from '@finos/legend-shared/test';
 import {
   type PlainObject,
+  guaranteeNonNullable,
   HttpStatus,
   NetworkClientError,
 } from '@finos/legend-shared';
@@ -379,5 +381,177 @@ describe(integrationTest('DataSpaceViewer'), () => {
     );
     expect(button).toHaveProperty('disabled', true);
     expect(notifyWarning).not.toHaveBeenCalled();
+  });
+
+  describe('topics', () => {
+    const TOPICS = ['reference data', 'pricing', 'market data'];
+
+    const withTopics = (
+      topics: string[],
+    ): PlainObject<V1_DataSpaceAnalysisResult> => ({
+      ...(TEST_DATA__relatedDataSpaces as PlainObject<V1_DataSpaceAnalysisResult>),
+      info: { ...TEST_DATA__relatedDataSpaces.info, topics },
+    });
+
+    const generateTopicUrl = (topic: string): string =>
+      `/dataSpace/results?topics=${encodeURIComponent(topic)}`;
+
+    const getTopicsList = (): HTMLElement =>
+      screen.getByRole('list', { name: 'Topics' });
+
+    /**
+     * Reports whether a click's default (following the link) was prevented, then
+     * prevents it so jsdom doesn't try to navigate.
+     */
+    const clickAndCheckIfPrevented = (
+      element: HTMLElement,
+      eventInit?: MouseEventInit,
+    ): boolean => {
+      let wasPrevented = false;
+      const listener = (event: Event): void => {
+        wasPrevented = event.defaultPrevented;
+        event.preventDefault();
+      };
+      document.addEventListener('click', listener);
+      fireEvent.click(element, eventInit);
+      document.removeEventListener('click', listener);
+      return wasPrevented;
+    };
+
+    test('lists each topic as a link to the search for it', async () => {
+      await renderDataSpaceViewer(withTopics(TOPICS), { generateTopicUrl });
+
+      const links = within(getTopicsList()).getAllByRole('link');
+      expect(links.map((link) => link.textContent)).toEqual(TOPICS);
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/dataSpace/results?topics=reference%20data',
+        '/dataSpace/results?topics=pricing',
+        '/dataSpace/results?topics=market%20data',
+      ]);
+    });
+
+    test('opens every topic link in a new tab, without giving that page access to this one', async () => {
+      await renderDataSpaceViewer(withTopics(TOPICS), { generateTopicUrl });
+
+      const links = within(getTopicsList()).getAllByRole('link');
+      expect(links).toHaveLength(3);
+      links.forEach((link) => {
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      });
+    });
+
+    test.each([
+      ['click', {}],
+      ['Ctrl-click', { ctrlKey: true }],
+      ['Cmd-click', { metaKey: true }],
+      ['Shift-click', { shiftKey: true }],
+      ['Alt-click', { altKey: true }],
+      ['middle-click', { button: 1 }],
+    ])(
+      'leaves a %s on a topic entirely to the browser',
+      async (_description, eventInit) => {
+        await renderDataSpaceViewer(withTopics(TOPICS), { generateTopicUrl });
+
+        const wasPrevented = clickAndCheckIfPrevented(
+          screen.getByRole('link', { name: 'pricing (opens in a new tab)' }),
+          eventInit,
+        );
+
+        expect(wasPrevented).toBe(false);
+      },
+    );
+
+    test('announces each topic link by its topic, and that it opens in a new tab', async () => {
+      await renderDataSpaceViewer(withTopics(TOPICS), { generateTopicUrl });
+
+      expect(
+        within(getTopicsList())
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('aria-label')),
+      ).toEqual([
+        'reference data (opens in a new tab)',
+        'pricing (opens in a new tab)',
+        'market data (opens in a new tab)',
+      ]);
+      expect(
+        screen
+          .getByRole('link', { name: 'reference data (opens in a new tab)' })
+          .getAttribute('title'),
+      ).toBe('Find Data Spaces tagged with “reference data”');
+    });
+
+    test('shows topics as plain text when the host has no search to link to', async () => {
+      await renderDataSpaceViewer(withTopics(TOPICS));
+
+      const topicsList = getTopicsList();
+      expect(within(topicsList).getAllByRole('listitem')).toHaveLength(3);
+      expect(within(topicsList).getByText('reference data')).toBeDefined();
+      expect(within(topicsList).queryAllByRole('link')).toHaveLength(0);
+      expect(within(topicsList).queryAllByRole('button')).toHaveLength(0);
+    });
+
+    test('ignores blank and repeated topics', async () => {
+      await renderDataSpaceViewer(
+        withTopics(['reference data', '  ', '', ' reference data ', 'pricing']),
+        { generateTopicUrl },
+      );
+
+      expect(
+        within(getTopicsList())
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['reference data', 'pricing']);
+    });
+
+    test('shows no Topics row, and still renders, for a DataSpace with no info block', async () => {
+      expect(TEST_DATA__noExecutionContexts).not.toHaveProperty('info');
+
+      await renderDataSpaceViewer(
+        TEST_DATA__noExecutionContexts as PlainObject<V1_DataSpaceAnalysisResult>,
+        { generateTopicUrl },
+      );
+
+      expect(screen.queryByText('Topics')).toBeNull();
+      expect(screen.getAllByText(/description/i).length).toBeGreaterThan(0);
+    });
+
+    test('shows no Topics row when there are no topics', async () => {
+      await renderDataSpaceViewer(withTopics([]), { generateTopicUrl });
+
+      expect(screen.queryByText('Topics')).toBeNull();
+      expect(screen.queryByRole('list', { name: 'Topics' })).toBeNull();
+    });
+
+    test('shows the topics right under the status badges, ahead of the Description section', async () => {
+      await renderDataSpaceViewer(
+        {
+          ...withTopics(TOPICS),
+          info: {
+            ...TEST_DATA__relatedDataSpaces.info,
+            topics: TOPICS,
+            isVerified: true,
+          },
+        },
+        { generateTopicUrl },
+      );
+
+      const topicsRow = guaranteeNonNullable(
+        getTopicsList().closest('.data-space__viewer__topics'),
+      );
+      const badges = guaranteeNonNullable(
+        document.querySelector('.data-space__viewer__wiki__badges'),
+      );
+      const firstWikiSection = guaranteeNonNullable(
+        document.querySelector('.viewer__wiki__section'),
+      );
+
+      expect(badges.nextElementSibling).toBe(topicsRow);
+      expect(topicsRow.closest('.viewer__wiki__section')).toBeNull();
+      expect(
+        topicsRow.compareDocumentPosition(firstWikiSection) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
   });
 });

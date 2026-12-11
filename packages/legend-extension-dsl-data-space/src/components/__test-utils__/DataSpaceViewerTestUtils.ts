@@ -112,6 +112,7 @@ export type TEST__DataSpaceViewerActionOverrides = {
     | ((dataProductPath: string, deploymentId: number) => void)
     | undefined;
   viewDataSpace?: ((gavPath: string) => void) | undefined;
+  generateTopicUrl?: ((topic: string) => string) | undefined;
   fetchDataSpaceQuality?: (() => Promise<DataSpaceQualityResult>) | undefined;
   depotServerClient?: DepotServerClient | undefined;
 };
@@ -199,6 +200,7 @@ export const TEST__getDataSpaceViewerState = async (
       openServiceQuery: () => undefined,
       viewDataProduct: overrides?.viewDataProduct,
       viewDataSpace: overrides?.viewDataSpace,
+      generateTopicUrl: overrides?.generateTopicUrl,
       fetchDataSpaceQuality: overrides?.fetchDataSpaceQuality,
     },
   );

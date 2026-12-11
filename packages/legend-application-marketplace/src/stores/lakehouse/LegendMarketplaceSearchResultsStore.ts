@@ -52,6 +52,7 @@ import {
   LEGEND_MARKETPLACE_PAGE,
   LegendMarketplaceTelemetryHelper,
 } from '../../__lib__/LegendMarketplaceTelemetryHelper.js';
+import { splitMultiValueFilterInput } from '../../utils/SearchUtils.js';
 import {
   getOrCreateGraphManager,
   processRawSearchResults,
@@ -97,6 +98,7 @@ export enum SearchFilterKey {
   LICENSE_TO = 'license_to',
   TAXONOMY = 'taxonomy',
   DEPLOYMENT_ID = 'deployment_id',
+  TOPICS = 'topics',
 }
 
 export enum DataProductLicenseFilter {
@@ -199,6 +201,7 @@ export type SearchResultsFilterParams = {
   sources: string[];
   licenses: string[];
   taxonomyNodeIds?: string[];
+  topics?: string[];
   deploymentIds?: string[];
 };
 
@@ -246,18 +249,21 @@ export interface SourceFilterableSearchStore {
 
 /**
  * The subset of a search results store that {@link MarketplaceSearchFiltersPanel} needs.
- * Extends {@link SourceFilterableSearchStore} with the taxonomy- and license-specific
- * members that only the DataSpaces search experience has.
+ * Extends {@link SourceFilterableSearchStore} with the taxonomy-, license- and
+ * topic-specific members that only the DataSpaces search experience has.
  */
 export interface TaxonomyFilterableSearchStore
   extends SourceFilterableSearchStore {
   taxonomyTree: TaxonomyNode[];
   selectedTaxonomyNodeIds: Set<string>;
   selectedLicenses: Set<DataProductLicenseFilter>;
+  selectedTopics: Set<string>;
   totalItems: number;
   toggleTaxonomyNode(nodeId: string): void;
   simpleToggleTaxonomyNode(nodeId: string): void;
   toggleLicense(value: DataProductLicenseFilter): void;
+  addTopic(value: string): boolean;
+  removeTopic(value: string): boolean;
 }
 
 export class LegendMarketplaceSearchResultsStore {
@@ -281,6 +287,7 @@ export class LegendMarketplaceSearchResultsStore {
     new Set<DataProductSourceFilter>();
   selectedLicenses: Set<DataProductLicenseFilter> =
     new Set<DataProductLicenseFilter>();
+  selectedTopics: Set<string> = new Set<string>();
   filterCounts: FilterCounts = {
     lakehouse_count: 0,
     legacy_count: 0,
@@ -358,6 +365,7 @@ export class LegendMarketplaceSearchResultsStore {
       selectedDataProductTypes: observable,
       selectedSources: observable,
       selectedLicenses: observable,
+      selectedTopics: observable,
       filterCounts: observable,
       _lastTaxonomyQueryKey: false,
       _graphManagerCache: false,
@@ -389,6 +397,9 @@ export class LegendMarketplaceSearchResultsStore {
       toggleDataProductType: action,
       toggleSource: action,
       toggleLicense: action,
+      addTopic: action,
+      removeTopic: action,
+      clearFiltersForNewQuery: action,
       applyFilterParams: action,
       taxonomyUrlNodeIds: computed,
       clearAllFilters: action,
@@ -692,6 +703,44 @@ export class LegendMarketplaceSearchResultsStore {
   }
 
   /**
+   * Topics are sent as typed, since the backend normalizes them; only exact duplicates
+   * are skipped. Returns whether the selection changed.
+   */
+  addTopic(value: string): boolean {
+    const newTopics = new Set(
+      splitMultiValueFilterInput(value).filter(
+        (topic) => !this.selectedTopics.has(topic),
+      ),
+    );
+    if (newTopics.size === 0) {
+      return false;
+    }
+    newTopics.forEach((topic) => this.selectedTopics.add(topic));
+    LegendMarketplaceTelemetryHelper.logEvent_ApplySearchFilter(
+      this.marketplaceBaseStore.applicationStore.telemetryService,
+      SearchFilterKey.TOPICS,
+      Array.from(newTopics).join(','),
+      'select',
+      this.searchQuery,
+    );
+    return true;
+  }
+
+  removeTopic(value: string): boolean {
+    const wasRemoved = this.selectedTopics.delete(value);
+    if (wasRemoved) {
+      LegendMarketplaceTelemetryHelper.logEvent_ApplySearchFilter(
+        this.marketplaceBaseStore.applicationStore.telemetryService,
+        SearchFilterKey.TOPICS,
+        value,
+        'deselect',
+        this.searchQuery,
+      );
+    }
+    return wasRemoved;
+  }
+
+  /**
    * Restores filters from a shared URL. Values the filters don't recognize (e.g. from
    * a stale link) are ignored.
    */
@@ -706,6 +755,7 @@ export class LegendMarketplaceSearchResultsStore {
       this.selectedTaxonomyNodeIds.add(id);
       this.pendingTaxonomyNodeIds.push(id);
     });
+    params.topics?.forEach((topic) => this.selectedTopics.add(topic));
     this.expandPendingTaxonomyNodes();
   }
 
@@ -734,7 +784,10 @@ export class LegendMarketplaceSearchResultsStore {
     return this.computeFilterNodeIds();
   }
 
-  clearAllFilters(): void {
+  /**
+   * Resets the filters for a new query, except topics, which persist until "Clear all".
+   */
+  clearFiltersForNewQuery(): void {
     this.pendingTaxonomyNodeIds = [];
     this.selectedDataProductTypes.clear();
     this.selectedSources.clear();
@@ -742,12 +795,18 @@ export class LegendMarketplaceSearchResultsStore {
     this.selectedTaxonomyNodeIds.clear();
   }
 
+  clearAllFilters(): void {
+    this.clearFiltersForNewQuery();
+    this.selectedTopics.clear();
+  }
+
   get hasActiveFilters(): boolean {
     return (
       this.selectedDataProductTypes.size > 0 ||
       this.selectedSources.size > 0 ||
       this.selectedLicenses.size > 0 ||
-      this.selectedTaxonomyNodeIds.size > 0
+      this.selectedTaxonomyNodeIds.size > 0 ||
+      this.selectedTopics.size > 0
     );
   }
 
@@ -832,6 +891,12 @@ export class LegendMarketplaceSearchResultsStore {
         `${SearchFilterKey.TAXONOMY}=${taxonomyFilterIds.join(',')}`,
       );
     }
+    // The backend ORs topics (results match any of them); topics can't contain commas.
+    if (this.selectedTopics.size > 0) {
+      filters.push(
+        `${SearchFilterKey.TOPICS}=${Array.from(this.selectedTopics).join(',')}`,
+      );
+    }
     return filters;
   }
 
@@ -851,6 +916,9 @@ export class LegendMarketplaceSearchResultsStore {
       this.setProducerSearchLegacyDataProductCardStates([]);
 
       const searchFilters = this.buildSearchFilters();
+      // Captured before any async work so the taxonomy cache key describes this
+      // request; sorted so the order topics were added in doesn't matter.
+      const searchTopics = Array.from(this.selectedTopics).sort();
 
       const graphManager = yield* getOrCreateGraphManager(
         this.marketplaceBaseStore,
@@ -870,6 +938,7 @@ export class LegendMarketplaceSearchResultsStore {
           token,
           searchFilters,
           searchToken,
+          searchTopics,
         );
       }
     } catch (error) {
@@ -920,6 +989,7 @@ export class LegendMarketplaceSearchResultsStore {
     token: string | undefined,
     filters: string[],
     searchToken: number,
+    searchTopics: string[],
   ): Promise<void> {
     try {
       const rawResults = await this.marketplaceServerClient.dataSpaceSearch(
@@ -949,12 +1019,16 @@ export class LegendMarketplaceSearchResultsStore {
       );
       this.setSemanticSearchProductCardStates(productCardStates);
 
-      // Rebuild the taxonomy tree only when the query changes.
+      // Rebuild the taxonomy tree only when the query or topics change.
       // Source and license filters are not applied to taxonomy counts by the backend,
       // so there is no point keying on them.
-      if (response.filters_metadata && query !== this._lastTaxonomyQueryKey) {
+      const taxonomyKey = JSON.stringify([query, searchTopics]);
+      if (
+        response.filters_metadata &&
+        taxonomyKey !== this._lastTaxonomyQueryKey
+      ) {
         this.setTaxonomyTree(response.filters_metadata.taxonomy_tree);
-        this._lastTaxonomyQueryKey = query;
+        this._lastTaxonomyQueryKey = taxonomyKey;
       }
 
       this.setFilterCounts({

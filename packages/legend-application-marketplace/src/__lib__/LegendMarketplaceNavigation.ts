@@ -50,6 +50,7 @@ export enum LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
   SOURCE = 'source',
   ACCESS = 'access',
   TAXONOMY = 'taxonomy',
+  TOPICS = 'topics',
 }
 
 export enum LEGEND_MARKETPLACE_FIELD_SEARCH_RESULTS_QUERY_PARAM_TOKEN {
@@ -225,9 +226,13 @@ export const generateSdlcDataProductPath = (
     path,
   });
 
+/**
+ * @param topics opens the results already filtered to these topics
+ */
 export const generateLakehouseSearchResultsRoute = (
   query: string | undefined,
   useProducerSearch: boolean,
+  topics?: string[],
 ): string =>
   addQueryParametersToUrl(
     LEGEND_MARKETPLACE_ROUTE_PATTERN.DATA_SPACE_SEARCH_RESULTS,
@@ -236,6 +241,8 @@ export const generateLakehouseSearchResultsRoute = (
         query ? query : undefined,
       [LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN.USE_PRODUCER_SEARCH]:
         useProducerSearch ? useProducerSearch : undefined,
+      [LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN.TOPICS]:
+        topics?.join(','),
     }),
   );
 
