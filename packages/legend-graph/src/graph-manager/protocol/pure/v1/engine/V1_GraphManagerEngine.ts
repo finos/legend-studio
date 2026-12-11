@@ -402,6 +402,8 @@ export interface V1_GraphManagerEngine {
 
   patchQuery: (query: Partial<V1_Query>) => Promise<V1_Query>;
 
+  ingestQueryAttributeAlias: (query: V1_Query) => Promise<void>;
+
   deleteQuery: (queryId: string) => Promise<void>;
 
   cancelUserExecutions: (broadcastToCluster: boolean) => Promise<string>;

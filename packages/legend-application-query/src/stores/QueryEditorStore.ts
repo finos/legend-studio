@@ -141,6 +141,7 @@ import {
 } from '@finos/legend-query-builder';
 import { LegendQueryUserDataHelper } from '../__lib__/LegendQueryUserDataHelper.js';
 import {
+  buildQueryAttributeAliasEnrichmentFailureData,
   buildQueryCreateFailureData,
   buildQueryIdentity,
   buildQueryLifecycleFailureData,
@@ -287,6 +288,7 @@ export class QueryCreatorState {
       this.editorStore.applicationStore.notificationService.notifySuccess(
         `Successfully created query!`,
       );
+      this.editorStore.enrichQueryAttributeAliases(newQuery);
       LegendQueryEventHelper.notify_QueryCreateSucceeded(
         this.editorStore.applicationStore.eventService,
         { queryId: newQuery.id },
@@ -791,6 +793,48 @@ export abstract class QueryEditorStore {
       this.applicationStore.telemetryService,
       buildTelemetryErrorFields(error),
     );
+  }
+
+  /**
+   * Sends a created/updated query to the exec server, which adds the query's
+   * column names as aliases to the semantic context in Unified Search.
+   *
+   * Fire-and-forget: the call is not awaited, so neither the save nor the page
+   * waits on it. A failure is logged and reported as telemetry, and never
+   * affects the save.
+   */
+  enrichQueryAttributeAliases(query: Query): void {
+    // NOTE: emitted synchronously, before the call, so the attempt is reported
+    // even when the page navigates away right after a query is created
+    LegendQueryTelemetryHelper.logEvent_QueryAttributeAliasEnrichmentLaunched(
+      this.applicationStore.telemetryService,
+      buildQueryIdentity(query),
+    );
+    this.graphManagerState.graphManager
+      .ingestQueryAttributeAlias(
+        query,
+        resolveVersion(query.originalVersionId ?? query.versionId),
+      )
+      .then(() =>
+        LegendQueryTelemetryHelper.logEvent_QueryAttributeAliasEnrichmentSucceeded(
+          this.applicationStore.telemetryService,
+          buildQueryIdentity(query),
+        ),
+      )
+      .catch((error) => {
+        assertErrorThrown(error);
+        this.applicationStore.logService.warn(
+          LogEvent.create(
+            LEGEND_QUERY_APP_EVENT.QUERY_ATTRIBUTE_ALIAS_ENRICHMENT__FAILURE,
+          ),
+          'Failed to enrich semantic context with query attribute aliases',
+          error,
+        );
+        LegendQueryTelemetryHelper.logEvent_QueryAttributeAliasEnrichmentFailed(
+          this.applicationStore.telemetryService,
+          buildQueryAttributeAliasEnrichmentFailureData(query, error),
+        );
+      });
   }
 
   /**
@@ -1884,6 +1928,7 @@ export class ExistingQueryUpdateState {
       this.editorStore.applicationStore.notificationService.notifySuccess(
         `Successfully updated query!`,
       );
+      this.editorStore.enrichQueryAttributeAliases(updatedQuery);
       LegendQueryTelemetryHelper.logEvent_UpdateQuerySucceeded(
         this.editorStore.applicationStore.telemetryService,
         {

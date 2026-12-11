@@ -23,6 +23,7 @@ import {
 import type { LightQuery } from '@finos/legend-graph';
 import { LEGEND_QUERY_APP_EVENT } from '../LegendQueryEvent.js';
 import {
+  buildQueryAttributeAliasEnrichmentFailureData,
   buildQueryCreateFailureData,
   buildQueryLifecycleFailureData,
   buildQueryLoaderLifecycleTelemetryHandlers,
@@ -175,6 +176,33 @@ describe(unitTest('Saved query lifecycle telemetry'), () => {
       // `httpStatus` — the serialized payload is identical either way
       expect(JSON.parse(JSON.stringify(data))).not.toHaveProperty(
         'errorMessageTruncated',
+      );
+    },
+  );
+});
+
+describe(unitTest('Query attribute alias enrichment telemetry'), () => {
+  test(
+    unitTest(
+      'reports a failure with the full query identity and response status',
+    ),
+    () => {
+      const data = buildQueryAttributeAliasEnrichmentFailureData(
+        LIGHT_QUERY,
+        new NetworkClientError({ status: 404 } as Response, 'Not Found'),
+      );
+      expect(data).toEqual(
+        expect.objectContaining({
+          query: {
+            id: 'abc-123',
+            name: 'My Saved Query',
+            groupId: 'com.company.demo',
+            artifactId: 'demo-model',
+            versionId: '1.4.0',
+          },
+          httpStatus: 404,
+          errorName: 'Network Client Error',
+        }),
       );
     },
   );
