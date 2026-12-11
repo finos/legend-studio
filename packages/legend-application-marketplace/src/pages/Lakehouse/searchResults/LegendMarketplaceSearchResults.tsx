@@ -128,7 +128,7 @@ export const LegendMarketplaceSearchResults =
         if (!hasReadSearchParams) {
           return;
         }
-        searchResultsStore.clearAllFilters();
+        searchResultsStore.clearFiltersForNewQuery();
         if (!hasRestoredFromUrl.current) {
           hasRestoredFromUrl.current = true;
           const urlViewMode = parseSearchResultsViewMode(
@@ -151,6 +151,10 @@ export const LegendMarketplaceSearchResults =
             taxonomyNodeIds: readListParam(
               searchParams,
               LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN.TAXONOMY,
+            ),
+            topics: readListParam(
+              searchParams,
+              LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN.TOPICS,
             ),
           });
         }
@@ -181,6 +185,8 @@ export const LegendMarketplaceSearchResults =
             Array.from(searchResultsStore.selectedLicenses).join(','),
           [LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN.TAXONOMY]:
             searchResultsStore.taxonomyUrlNodeIds.join(','),
+          [LEGEND_MARKETPLACE_LAKEHOUSE_SEARCH_RESULTS_QUERY_PARAM_TOKEN.TOPICS]:
+            Array.from(searchResultsStore.selectedTopics).join(','),
         },
         isSyncedToUrl,
         setSearchParams,

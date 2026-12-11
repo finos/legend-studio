@@ -42,6 +42,13 @@ import {
 } from '@finos/legend-graph';
 import type { V1_DataSpace } from '@finos/legend-extension-dsl-data-space/graph';
 
+/** Splits comma-separated filter input into trimmed, non-empty values. */
+export const splitMultiValueFilterInput = (value: string): string[] =>
+  value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+
 export const getSearchResultProjectGAV = (
   searchResult: DataProductSearchResult,
 ): ProjectGAVCoordinates | undefined => {

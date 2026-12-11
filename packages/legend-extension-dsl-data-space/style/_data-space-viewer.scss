@@ -528,6 +528,14 @@
     gap: 0.8rem;
     margin-top: 1rem;
     margin-bottom: 1.6rem;
+
+    &:has(+ .data-space__viewer__topics) {
+      margin-bottom: 0.8rem;
+    }
+
+    + .data-space__viewer__topics {
+      margin-top: 0;
+    }
   }
 
   &__badge {
@@ -639,6 +647,66 @@
 
   &__content {
     width: 100%;
+  }
+}
+
+.data-space__viewer__topics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+  margin-top: 1rem;
+  margin-bottom: 1.6rem;
+
+  &__label {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08rem;
+    text-transform: uppercase;
+    color: var(--color-text-primary);
+  }
+
+  &__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    @include flexVCenter;
+
+    max-width: 100%;
+    height: 2.6rem;
+    padding: 0 1.2rem;
+    border: 0.1rem solid
+      color-mix(in srgb, var(--color-green-100) 45%, transparent);
+    border-radius: 1.3rem;
+    background: color-mix(in srgb, var(--color-green-100) 12%, transparent);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &--interactive {
+      cursor: pointer;
+
+      &:hover {
+        border-color: var(--color-green-100);
+        background: color-mix(in srgb, var(--color-green-100) 24%, transparent);
+      }
+
+      &:focus-visible {
+        outline: 0.2rem solid var(--color-green-100);
+        outline-offset: 0.1rem;
+      }
+    }
   }
 }
 

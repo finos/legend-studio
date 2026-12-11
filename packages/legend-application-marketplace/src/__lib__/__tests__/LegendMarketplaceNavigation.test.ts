@@ -21,6 +21,7 @@ import {
   EXTERNAL_APPLICATION_NAVIGATION__generateStudioWorkspaceUrl,
   generateSearchOverviewRoute,
   generateSearchResultsRouteForMode,
+  generateLakehouseSearchResultsRoute,
 } from '../LegendMarketplaceNavigation.js';
 import { MarketplaceSearchMode } from '../LegendMarketplaceSearchMode.js';
 
@@ -87,5 +88,50 @@ describe(unitTest('Search results routes'), () => {
         MarketplaceSearchMode.LAKEHOUSE_ACCESS,
       ),
     ).toBe('/dataProducts/results?query=data');
+  });
+});
+
+/** Decodes a route, so assertions don't depend on query-string encoding. */
+const parseRoute = (
+  route: string,
+): { path: string; params: URLSearchParams } => {
+  const url = new URL(route, 'http://marketplace.test');
+  return { path: url.pathname, params: url.searchParams };
+};
+
+describe(unitTest('generateLakehouseSearchResultsRoute'), () => {
+  test('has no search params by default', () => {
+    expect(generateLakehouseSearchResultsRoute(undefined, false)).toBe(
+      '/dataSpace/results',
+    );
+  });
+
+  test('links to the results filtered by topics, without a query', () => {
+    const { path, params } = parseRoute(
+      generateLakehouseSearchResultsRoute(undefined, false, [
+        'ESG',
+        'Credit Risk',
+      ]),
+    );
+
+    expect(path).toBe('/dataSpace/results');
+    expect(params.get('topics')).toBe('ESG,Credit Risk');
+    expect(params.has('query')).toBe(false);
+  });
+
+  test('keeps the query and producer search alongside the topics', () => {
+    const { params } = parseRoute(
+      generateLakehouseSearchResultsRoute('orders', true, ['ESG']),
+    );
+
+    expect(params.get('query')).toBe('orders');
+    expect(params.get('useProducerSearch')).toBe('true');
+    expect(params.get('topics')).toBe('ESG');
+  });
+
+  test('omits the topics param when the list is empty', () => {
+    expect(generateLakehouseSearchResultsRoute('orders', false, [])).toBe(
+      '/dataSpace/results?query=orders',
+    );
   });
 });

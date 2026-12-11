@@ -16,7 +16,13 @@
 
 import { observer } from 'mobx-react-lite';
 import { useState, useCallback, useMemo } from 'react';
-import { Checkbox, InputAdornment, TextField, Typography } from '@mui/material';
+import {
+  Checkbox,
+  Chip,
+  InputAdornment,
+  TextField,
+  Typography,
+} from '@mui/material';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -406,6 +412,65 @@ export const SourceFilterSection: React.FC<{
   </FilterSection>
 ));
 
+/**
+ * Topics are typed in (comma-separated) and applied on Enter only: applying on blur
+ * would apply half-typed text when tabbing away, or clicking "Clear all" mid-edit.
+ */
+const TopicsFilterSection: React.FC<{
+  store: TaxonomyFilterableSearchStore;
+  onFilterChange: () => void;
+}> = observer(({ store, onFilterChange }) => {
+  const [topicInput, setTopicInput] = useState('');
+
+  const handleApplyTopic = (): void => {
+    if (topicInput.trim().length === 0) {
+      return;
+    }
+    const hasChanged = store.addTopic(topicInput);
+    setTopicInput('');
+    if (hasChanged) {
+      onFilterChange();
+    }
+  };
+
+  return (
+    <FilterSection title="Topics">
+      <TextField
+        value={topicInput}
+        onChange={(event) => setTopicInput(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            handleApplyTopic();
+          }
+        }}
+        placeholder="Type a topic, press Enter"
+        size="small"
+        fullWidth={true}
+        slotProps={{
+          htmlInput: { 'aria-label': 'Topics' },
+        }}
+      />
+      {store.selectedTopics.size > 0 && (
+        <div className="marketplace-search-filters-panel__chips">
+          {Array.from(store.selectedTopics).map((topic) => (
+            <Chip
+              key={topic}
+              label={topic}
+              size="small"
+              onDelete={() => {
+                if (store.removeTopic(topic)) {
+                  onFilterChange();
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </FilterSection>
+  );
+});
+
 export const MarketplaceSearchFiltersPanel: React.FC<{
   store: TaxonomyFilterableSearchStore;
   /**
@@ -471,6 +536,7 @@ export const MarketplaceSearchFiltersPanel: React.FC<{
                 />
               ))}
             </FilterSection>
+            <TopicsFilterSection store={store} onFilterChange={triggerSearch} />
             {hasTree && (
               <FilterSection title="Taxonomy">
                 <div className="marketplace-search-filters-panel__search">
