@@ -1,5 +1,15 @@
 # @finos/legend-extension-dsl-data-product
 
+## 0.2.22
+
+### Patch Changes
+
+- [#6021](https://github.com/finos/legend-studio/pull/6021) [`8ddf95b`](https://github.com/finos/legend-studio/commit/8ddf95bbd30a02af55d80bb61e26733239d68935) ([@kelly-thai](https://github.com/kelly-thai)) - Bump `dompurify` to 3.5.0, `node-forge` to 1.4.1, `react` and `react-dom` to 19.0.9, `cross-spawn` to 6.0.7 / 7.1.0, and `tar` to 7.5.23 to fix security vulnerabilities.
+
+- [#6019](https://github.com/finos/legend-studio/pull/6019) [`e61ef67`](https://github.com/finos/legend-studio/commit/e61ef67f427f5e2c16a12fe59d44baec8a4bc48b) ([@TharunRajeev](https://github.com/TharunRajeev)) - Fix clicking a "Submitted for approvals" access point group button not opening the request viewer for an RMS request.
+
+- [#6032](https://github.com/finos/legend-studio/pull/6032) [`dd643f3`](https://github.com/finos/legend-studio/commit/dd643f3e06cfce411fe4b621f7e60d3c38e7136f) ([@ad-gs](https://github.com/ad-gs)) - Added Manage Computes to the access point group menu in the marketplace data product viewer, to link your computes to the access point group. It shows the environment of each compute.
+
 ## 0.2.21
 
 ## 0.2.20

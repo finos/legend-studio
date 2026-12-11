@@ -1,5 +1,25 @@
 # @finos/legend-application-marketplace
 
+## 0.5.31
+
+### Patch Changes
+
+- [#6021](https://github.com/finos/legend-studio/pull/6021) [`8ddf95b`](https://github.com/finos/legend-studio/commit/8ddf95bbd30a02af55d80bb61e26733239d68935) ([@kelly-thai](https://github.com/kelly-thai)) - Bump `dompurify` to 3.5.0, `node-forge` to 1.4.1, `react` and `react-dom` to 19.0.9, `cross-spawn` to 6.0.7 / 7.1.0, and `tar` to 7.5.23 to fix security vulnerabilities.
+
+- [#6026](https://github.com/finos/legend-studio/pull/6026) [`235844d`](https://github.com/finos/legend-studio/commit/235844dc5cd73a443ee31e099a275a307539a13a) ([@nguyenqchi](https://github.com/nguyenqchi)) - Add a search overview page that shows Data Products and Data Spaces side by side for the default home page search. Also fix the loading indicator of a list-view search result covering the page, where a click anywhere opened that result, and log and report a failed Data Spaces or Data Products search to telemetry, with the page it was made from. Rename the Lakehouse Access tab to Data Products, at `/dataProducts/results`; the old `/lakehouseAccess/results` URL redirects there, keeping its query and filters. Spell Data Spaces with a space throughout, as Data Products is.
+
+- [#6031](https://github.com/finos/legend-studio/pull/6031) [`7d7e265`](https://github.com/finos/legend-studio/commit/7d7e265af78542bbcff85d245da365c7a0e7044c) ([@TharunRajeev](https://github.com/TharunRajeev)) - Do not load a data product in a Marketplace of a different environment (e.g. a prod-parallel data product opened from the prod Marketplace). Show a not-found page that points to the Marketplace of the right environment instead.
+
+- [#6022](https://github.com/finos/legend-studio/pull/6022) [`5bc9a6a`](https://github.com/finos/legend-studio/commit/5bc9a6a7ca290bfeba982e215dcdbf4e3f870762) ([@nguyenqchi](https://github.com/nguyenqchi)) - Sort DataSpace and Lakehouse Access search results on the server so the order holds across pages, instead of only within the current page.
+
+- [#6022](https://github.com/finos/legend-studio/pull/6022) [`5bc9a6a`](https://github.com/finos/legend-studio/commit/5bc9a6a7ca290bfeba982e215dcdbf4e3f870762) ([@nguyenqchi](https://github.com/nguyenqchi)) - Show the "Can't find what you're looking for? Show all data products" prompt when a search returns no results, and highlight the products below the hygiene threshold that "show all" adds back.
+
+- [#6029](https://github.com/finos/legend-studio/pull/6029) [`272b43c`](https://github.com/finos/legend-studio/commit/272b43c1d32291c59805e12b47607c0be1506539) ([@deekshith98](https://github.com/deekshith98)) - Marketplace: add a Topics filter to the Data Spaces search results page. Topics are typed in and applied with Enter (comma-separated values accepted), shown as removable chips, and sent to search as a `topics` filter; results match any of the selected topics. Topics carry over when searching for something new, while the other filters still reset; "Clear all" removes them, and the taxonomy counts refresh when they change. The selected topics are kept in the page URL as a comma-separated `topics` param, so a filtered search can be linked to (see `generateLakehouseSearchResultsRoute`).
+
+  DataSpace viewer: show a DataSpace's topics right under its status badges (Verified, In Development, External), above the description. On Marketplace each topic is a link that opens the Data Spaces search for it in a new tab; hosts without a search, such as Studio, show them as plain text.
+
+- [#6032](https://github.com/finos/legend-studio/pull/6032) [`dd643f3`](https://github.com/finos/legend-studio/commit/dd643f3e06cfce411fe4b621f7e60d3c38e7136f) ([@ad-gs](https://github.com/ad-gs)) - Added Manage Computes to the access point group menu in the marketplace data product viewer, to link your computes to the access point group. It shows the environment of each compute.
+
 ## 0.5.30
 
 ## 0.5.29

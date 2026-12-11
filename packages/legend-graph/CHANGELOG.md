@@ -1,5 +1,11 @@
 # @finos/legend-graph
 
+## 32.10.7
+
+### Patch Changes
+
+- [#6023](https://github.com/finos/legend-studio/pull/6023) [`63b9ec5`](https://github.com/finos/legend-studio/commit/63b9ec52c1e0ba9e79d8ef778fb357ba18949467) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Local mode: the function activators' list (`functionActivator/list`), which the editor asks when it opens a project, can go to a local engine, the first call outside `pure/v1/` that can. A call outside `pure/v1/` goes local only if Studio lists it (`LOCAL_ENGINE_ROUTES_OUTSIDE_PURE_V1`), and the deployment and the engine list it too; it is named by its path below the engine's base URL. The current user stays on the engine server, as Studio uses it as the user's id there.
+
 ## 32.10.6
 
 ### Patch Changes

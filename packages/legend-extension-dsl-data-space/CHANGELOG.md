@@ -1,5 +1,17 @@
 # @finos/legend-extension-dsl-data-space
 
+## 10.4.286
+
+### Patch Changes
+
+- [#6021](https://github.com/finos/legend-studio/pull/6021) [`8ddf95b`](https://github.com/finos/legend-studio/commit/8ddf95bbd30a02af55d80bb61e26733239d68935) ([@kelly-thai](https://github.com/kelly-thai)) - Bump `dompurify` to 3.5.0, `node-forge` to 1.4.1, `react` and `react-dom` to 19.0.9, `cross-spawn` to 6.0.7 / 7.1.0, and `tar` to 7.5.23 to fix security vulnerabilities.
+
+- [#6027](https://github.com/finos/legend-studio/pull/6027) [`015ea81`](https://github.com/finos/legend-studio/commit/015ea81fbde8c37db9a119c4997106070a7311d8) ([@kelly-thai](https://github.com/kelly-thai)) - Fix data space execution context switch not changing the selected entity when the entity is only mapped in the new execution context, and fix the minimal graph build failing on data spaces with support info.
+
+- [#6029](https://github.com/finos/legend-studio/pull/6029) [`272b43c`](https://github.com/finos/legend-studio/commit/272b43c1d32291c59805e12b47607c0be1506539) ([@deekshith98](https://github.com/deekshith98)) - Marketplace: add a Topics filter to the Data Spaces search results page. Topics are typed in and applied with Enter (comma-separated values accepted), shown as removable chips, and sent to search as a `topics` filter; results match any of the selected topics. Topics carry over when searching for something new, while the other filters still reset; "Clear all" removes them, and the taxonomy counts refresh when they change. The selected topics are kept in the page URL as a comma-separated `topics` param, so a filtered search can be linked to (see `generateLakehouseSearchResultsRoute`).
+
+  DataSpace viewer: show a DataSpace's topics right under its status badges (Verified, In Development, External), above the description. On Marketplace each topic is a link that opens the Data Spaces search for it in a new tab; hosts without a search, such as Studio, show them as plain text.
+
 ## 10.4.285
 
 ## 10.4.284

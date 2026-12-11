@@ -1,5 +1,7 @@
 # @finos/legend-server-showcase-deployment
 
+## 13.295.0
+
 ## 13.294.0
 
 ## 13.293.0

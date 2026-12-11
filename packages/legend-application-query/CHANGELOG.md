@@ -1,5 +1,13 @@
 # @finos/legend-application-query
 
+## 13.8.84
+
+### Patch Changes
+
+- [#6021](https://github.com/finos/legend-studio/pull/6021) [`8ddf95b`](https://github.com/finos/legend-studio/commit/8ddf95bbd30a02af55d80bb61e26733239d68935) ([@kelly-thai](https://github.com/kelly-thai)) - Bump `dompurify` to 3.5.0, `node-forge` to 1.4.1, `react` and `react-dom` to 19.0.9, `cross-spawn` to 6.0.7 / 7.1.0, and `tar` to 7.5.23 to fix security vulnerabilities.
+
+- [#6027](https://github.com/finos/legend-studio/pull/6027) [`015ea81`](https://github.com/finos/legend-studio/commit/015ea81fbde8c37db9a119c4997106070a7311d8) ([@kelly-thai](https://github.com/kelly-thai)) - Fix data space execution context switch not changing the selected entity when the entity is only mapped in the new execution context, and fix the minimal graph build failing on data spaces with support info.
+
 ## 13.8.83
 
 ## 13.8.82
