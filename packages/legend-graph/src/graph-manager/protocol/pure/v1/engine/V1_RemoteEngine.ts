@@ -1300,6 +1300,12 @@ export class V1_RemoteEngine implements V1_GraphManagerEngine {
     );
   }
 
+  async ingestQueryAttributeAlias(query: V1_Query): Promise<void> {
+    await this.engineServerClient.ingestQueryAttributeAlias(
+      V1_Query.serialization.toJson(query),
+    );
+  }
+
   async updateQuery(query: V1_Query): Promise<V1_Query> {
     return V1_Query.serialization.fromJson(
       await this.engineServerClient.updateQuery(

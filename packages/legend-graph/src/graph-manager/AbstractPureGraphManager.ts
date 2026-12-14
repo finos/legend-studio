@@ -844,6 +844,15 @@ export abstract class AbstractPureGraphManager {
     revisionId?: string | undefined,
   ): Promise<QueryInfo>;
   abstract createQuery(query: Query, graph: PureModel): Promise<Query>;
+  /**
+   * `originalVersionId` is the project version the exec server reads from the
+   * request, sent in place of `query.originalVersionId`. It is passed separately
+   * so the caller can resolve version aliases first.
+   */
+  abstract ingestQueryAttributeAlias(
+    query: Query,
+    originalVersionId: string,
+  ): Promise<void>;
   abstract updateQuery(query: Query, graph: PureModel): Promise<Query>;
   abstract patchQuery(query: Partial<Query>, graph: PureModel): Promise<Query>;
   abstract renameQuery(queryId: string, queryName: string): Promise<LightQuery>;
