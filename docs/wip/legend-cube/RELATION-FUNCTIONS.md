@@ -47,8 +47,8 @@ data product's `latest()`, which keeps only some rows, so its columns and their 
 
 1. **Add the entry** to the list of its package: `ENGINE_RELATION_FUNCTIONS` for
    `meta::pure::functions::relation`, `DATA_PRODUCT_RELATION_FUNCTIONS` for
-   `meta::external::catalog::dataProduct::transformation`. For another package, start a list beside them and add it
-   to `CUBE_RELATION_FUNCTIONS`.
+   `meta::external::catalog::dataProduct::transformation`, `LAKEHOUSE_RELATION_FUNCTIONS` for `meta::lakehouse`. For
+   another package, start a list beside them and add it to `CUBE_RELATION_FUNCTIONS`.
    - `path`: the function's full path, as its package declares it. A call is matched by this path, or by the
      function's name alone when the query writes it so (`->latest()`), so the name alone must be unique in the list.
    - `relationInputs`: how many of its first parameters are relations, 1 or 2.
@@ -98,9 +98,31 @@ data quality helpers (`rowsWithEmptyColumn`…) and the quant scenario functions
 
 ## The platform's functions in the list
 
-| Function                                                       | Inputs | Rule            |
-| -------------------------------------------------------------- | ------ | --------------- |
-| `meta::external::catalog::dataProduct::transformation::latest` | 1      | `SAME_AS_INPUT` |
+Checked on 2026-12-12 against the functions alloy-lakehouse and Alloy register with the engine's compiler
+(`LakehouseRuntimeCompilerExtension`, `LakehouseMapperCompilerExtension`, `IngestCompilerExtension` and
+`LakeCompilerExtension`), as a definition can call no other. Each gives the type of its first value, so the listed
+ones keep their input's columns and types:
+
+| Function                                                               | Inputs | Rule            | Called in                                                     |
+| ---------------------------------------------------------------------- | ------ | --------------- | ------------------------------------------------------------- |
+| `meta::external::catalog::dataProduct::transformation::latest`         | 1      | `SAME_AS_INPUT` | access points                                                 |
+| `meta::external::catalog::dataProduct::transformation::asOf`           | 1      | `SAME_AS_INPUT` | access points and queries, on ingest data sets: `asOf($date)` |
+| `meta::external::catalog::dataProduct::transformation::asReproducible` | 1      | `SAME_AS_INPUT` | access points: `asReproducible($watermark)`                   |
+| `meta::lakehouse::forWatermarkId`                                      | 1      | `SAME_AS_INPUT` | queries: `forWatermarkId('<watermark>')`                      |
+| `meta::lakehouse::forVectorJSON`                                       | 1      | `SAME_AS_INPUT` | queries: `forVectorJSON('{"<ingest>": {"batchId": 102}}')`    |
+
+Not listed:
+
+- `meta::external::ingest::specification::metamodel::dataset::matView::m2mOutput`, in an ingest definition's
+  materialized views. What it reads, the definition's `$sharedSource` or a model-to-model query, is refused, and with
+  an entry the refusal would say Cube has no step for `m2mOutput()`. List it when Cube reads `$sharedSource`.
+- `meta::pure::mapping::with` (a data product), `meta::external::catalog::dataProduct::mapper::withMapping` and
+  `meta::external::catalog::dataProduct::transformation::withIncrementalEntities`. Each follows a class query,
+  `<Class>.all()->project(…)`, which a definition's flow refuses. The mapper's `withMapping` has the name of the
+  engine's `meta::pure::mapping::withMapping`, so one entry would stand for both.
+- The lake's `meta::datalake::functions`, e.g. `withDirtyLatestBatch()`: they aren't called in data product or ingest
+  definitions. `forWatermark`, `forVectorJson` and `getAllVersionsBetweenWatermarks` give many values, so they read a
+  class's instances, not a relation.
 
 ## Later
 

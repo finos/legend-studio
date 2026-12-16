@@ -133,12 +133,59 @@ const DATA_PRODUCT_RELATION_FUNCTIONS: readonly CubeRelationFunction[] = [
     columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
     icon: 'filter',
   },
+  {
+    path: `${DATA_PRODUCT_TRANSFORMATION}::asOf`,
+    label: 'As Of',
+    description:
+      'Only the rows of its input in effect on the business date it is given, with the same columns and types.',
+    relationInputs: 1,
+    columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
+    icon: 'filter',
+  },
+  {
+    path: `${DATA_PRODUCT_TRANSFORMATION}::asReproducible`,
+    label: 'As Reproducible',
+    description:
+      'The rows of its input at the watermark it is given, which makes the access point reproducible, with the same columns and types.',
+    relationInputs: 1,
+    columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
+    icon: 'filter',
+  },
+];
+
+const LAKEHOUSE = 'meta::lakehouse';
+
+/**
+ * The platform's functions that read a lakehouse's rows at a watermark or at
+ * given batches, which its plan generation knows; they aren't in the
+ * open-source engine, so the engine test doesn't check them
+ */
+const LAKEHOUSE_RELATION_FUNCTIONS: readonly CubeRelationFunction[] = [
+  {
+    path: `${LAKEHOUSE}::forWatermarkId`,
+    label: 'For Watermark ID',
+    description:
+      'The rows of its input at the watermark it names, with the same columns and types.',
+    relationInputs: 1,
+    columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
+    icon: 'filter',
+  },
+  {
+    path: `${LAKEHOUSE}::forVectorJSON`,
+    label: 'For Vector JSON',
+    description:
+      'The rows of its input in the batches it is given, one for each ingest definition, with the same columns and types.',
+    relationInputs: 1,
+    columns: CubeRelationFunctionColumns.SAME_AS_INPUT,
+    icon: 'filter',
+  },
 ];
 
 /** The relation functions Cube knows, beside its own steps: see the top of this file to add one */
 export const CUBE_RELATION_FUNCTIONS: readonly CubeRelationFunction[] = [
   ...ENGINE_RELATION_FUNCTIONS,
   ...DATA_PRODUCT_RELATION_FUNCTIONS,
+  ...LAKEHOUSE_RELATION_FUNCTIONS,
 ];
 
 const byPath = new Map(

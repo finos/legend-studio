@@ -6227,8 +6227,34 @@ function, is `RELATION-FUNCTIONS.md`.
 - Hosts show a note when the steps after such a step aren't checked; the viewer's telemetry names the functions.
 - Cube's editor and Import Pure still refuse these calls.
 
-**Next:** the platform's other functions, as entries (the user's PR); the editor's step; columns from the engine for a
-function Cube doesn't know, with SQ2.
+**Next:** the platform's other functions, as entries (the user's PR, §11.36); the editor's step; columns from the
+engine for a function Cube doesn't know, with SQ2.
+
+### 11.36 The platform's other relation functions (2026-12-12)
+
+**Ask:** the user, on 2026-12-12: find the functions of Alloy and alloy-lakehouse other than `latest()` that a
+definition calls on a relation, and add them to Cube's list.
+
+**Findings:**
+
+- A definition calls only the platform functions that alloy-lakehouse and Alloy register with the engine's compiler
+  (`LakehouseRuntimeCompilerExtension`, `LakehouseMapperCompilerExtension`, `IngestCompilerExtension`,
+  `LakeCompilerExtension`). Each takes a value of any type and gives one of the same type, so those called on a
+  relation keep its columns.
+- Access points call `asOf($date)` on an ingest data set and `asReproducible($watermark)`. Queries call Alloy's
+  `meta::lakehouse::forWatermarkId` and `meta::lakehouse::forVectorJSON`.
+- An ingest definition's materialized views call `m2mOutput` on the definition's `$sharedSource` or on a
+  model-to-model query, both of which are refused; listed, the refusal would say Cube has no step for `m2mOutput()`.
+- `with` (a data product), the mapper's `withMapping` and `withIncrementalEntities` follow a class query, which a
+  definition's flow refuses (`noStep` on `project`). The lake's `meta::datalake::functions` aren't called in data
+  product or ingest definitions.
+
+**Done:** `asOf` and `asReproducible` in `DATA_PRODUCT_RELATION_FUNCTIONS`, `forWatermarkId` and `forVectorJSON` in a
+new `LAKEHOUSE_RELATION_FUNCTIONS`, all `SAME_AS_INPUT`, with tests of the list and of the definition reader.
+`RELATION-FUNCTIONS.md` lists them and those left out.
+
+**Next:** `m2mOutput` when Cube reads an ingest definition's `$sharedSource`; `with`, `withMapping` and
+`withIncrementalEntities` when a definition's flow reads a class query.
 
 ## 12. G. Risks and open questions
 
