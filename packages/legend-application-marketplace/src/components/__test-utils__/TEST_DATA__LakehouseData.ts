@@ -266,11 +266,21 @@ export const mockPaginatedSubscriptions: PlainObject<V1_DataSubscriptionsPaginat
         },
         createdBy: 'another.user',
       },
+      {
+        guid: 'subscription-202',
+        dataContractId: 'contract-789',
+        target: {
+          _type: 'Databricks',
+          accountId: 'databricks-account-789',
+          workspaceName: 'databricks-workspace-789',
+        },
+        createdBy: 'third.user',
+      },
     ],
     paginationMetadataRecord: {
       hasNextPage: false,
       lastValuesMap: {
-        subscription_id: 'subscription-101',
+        subscription_id: 'subscription-202',
       },
       size: 100,
     },

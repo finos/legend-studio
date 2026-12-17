@@ -30,6 +30,7 @@ import {
   within,
 } from '@testing-library/react';
 import {
+  type PlainObject,
   NetworkClientError,
   HttpStatus,
   guaranteeNonNullable,
@@ -37,6 +38,7 @@ import {
 import type * as LegendApplication from '@finos/legend-application';
 import {
   type V1_DataContract,
+  type V1_DataProduct,
   type V1_LiteDataContract,
   V1_AccessPointGroupReferenceType,
   V1_ContractState,
@@ -50,11 +52,14 @@ import {
   V1_UserType,
 } from '@finos/legend-graph';
 import {
+  buildMockSDLCDataProductWithGroupTargets,
   getMockDataProductGenerationFilesByType,
   mockEnterpriseDataProduct,
   mockEntitlementsEnterpriseDataProduct,
   mockEntitlementsSDLCDataProduct,
   mockSDLCDataProduct,
+  mockSDLCDataProductDatabricksAPG,
+  mockSDLCDataProductSnowflakeAndDatabricksAPG,
 } from '../__test-utils__/TEST_DATA__LakehouseDataProducts.js';
 import { createSpy } from '@finos/legend-shared/test';
 import { IngestDeploymentServerConfig } from '@finos/legend-server-lakehouse';
@@ -2341,6 +2346,11 @@ describe('DataProductViewer', () => {
         snowflakeRegion: 'TEST_REGION',
         snowflakeNetwork: 'TEST_NETWORK',
       };
+      const TEST_DATABRICKS_TARGET = {
+        _type: 'Databricks',
+        accountId: 'TEST_DATABRICKS_ACCOUNT',
+        workspaceName: 'TEST_DATABRICKS_WORKSPACE',
+      };
 
       const buildRawDataRequest = (
         guid: string,
@@ -2408,10 +2418,13 @@ describe('DataProductViewer', () => {
         ],
       };
 
-      const setupDataRequestSubscriptionTest = async () => {
+      const setupDataRequestSubscriptionTest = async (
+        dataProduct: V1_DataProduct = mockSDLCDataProduct,
+        subscriptionTargets: PlainObject[] = [],
+      ) => {
         const { dataProductDataAccessState } =
           await setupLakehouseDataProductTest(
-            mockSDLCDataProduct,
+            dataProduct,
             mockEntitlementsSDLCDataProduct,
             [],
             [],
@@ -2428,7 +2441,7 @@ describe('DataProductViewer', () => {
           'getSubscriptionsForDataRequest',
         ).mockResolvedValue(RAW_DATA_REQUEST_SUBSCRIPTION);
         createSpy(client, 'getSubscriptionTargets').mockResolvedValue({
-          targets: [],
+          targets: subscriptionTargets,
         });
         const createDataRequestSubscriptionSpy = createSpy(
           client,
@@ -2628,12 +2641,10 @@ describe('DataProductViewer', () => {
           await within(listbox).findByText(/Approved data request/),
         );
 
-        const accountInput = screen.getByLabelText(/Snowflake Account ID/);
-        fireEvent.change(accountInput, {
+        // typed, without Enter: what was typed is what gets sent
+        fireEvent.change(screen.getByLabelText(/Snowflake Account ID/), {
           target: { value: TEST_SNOWFLAKE_TARGET.snowflakeAccountId },
         });
-        // freeSolo Autocomplete only commits the typed value on Enter/blur
-        fireEvent.keyDown(accountInput, { key: 'Enter' });
         fireEvent.click(
           await screen.findByRole('button', { name: 'Create Subscription' }),
         );
@@ -2641,10 +2652,286 @@ describe('DataProductViewer', () => {
         await waitFor(() => {
           expect(createDataRequestSubscriptionSpy).toHaveBeenCalledTimes(1);
         });
+        expect(createDataRequestSubscriptionSpy.mock.calls[0]?.[0]).toEqual({
+          dataRequestId: 'approved-data-request-id',
+          target: {
+            _type: 'Snowflake',
+            snowflakeAccountId: TEST_SNOWFLAKE_TARGET.snowflakeAccountId,
+            snowflakeRegion: 'AWS_US_EAST_1',
+            snowflakeNetwork: 'GOLDMAN',
+          },
+        });
         // the subscription list is refetched after a successful creation
         await waitFor(() => {
           expect(getSubscriptionsForDataRequestSpy).toHaveBeenCalledTimes(2);
         });
+      });
+
+      const selectApprovedDataRequestInCreateDialog = async () => {
+        const listbox = await openCreateSubscriptionContractDropdown();
+        fireEvent.click(
+          await within(listbox).findByText(/Approved data request/),
+        );
+      };
+
+      const getTargetTypeSelect = (): HTMLElement =>
+        guaranteeNonNullable(document.getElementById('target-type-select'));
+
+      test('Create New Subscription creates a Databricks subscription for an access point group deployed to Databricks', async () => {
+        const { createDataRequestSubscriptionSpy } =
+          await setupDataRequestSubscriptionTest(
+            mockSDLCDataProductDatabricksAPG,
+          );
+        await selectApprovedDataRequestInCreateDialog();
+
+        expect(getTargetTypeSelect().textContent).toBe('Databricks');
+        expect(getTargetTypeSelect().getAttribute('aria-disabled')).toBe(
+          'true',
+        );
+        expect(screen.queryByLabelText(/Snowflake Account ID/)).toBeNull();
+        // typed, without Enter: what was typed is what gets sent
+        fireEvent.change(screen.getByLabelText(/Databricks Account ID/), {
+          target: { value: TEST_DATABRICKS_TARGET.accountId },
+        });
+        fireEvent.change(screen.getByLabelText(/Databricks Workspace Name/), {
+          target: { value: TEST_DATABRICKS_TARGET.workspaceName },
+        });
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Create Subscription' }),
+        );
+
+        await waitFor(() => {
+          expect(createDataRequestSubscriptionSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(createDataRequestSubscriptionSpy.mock.calls[0]?.[0]).toEqual({
+          dataRequestId: 'approved-data-request-id',
+          target: TEST_DATABRICKS_TARGET,
+        });
+      });
+
+      test('Create New Subscription creates no Databricks subscription until its account and workspace are more than spaces', async () => {
+        const { createDataRequestSubscriptionSpy } =
+          await setupDataRequestSubscriptionTest(
+            mockSDLCDataProductDatabricksAPG,
+          );
+        await selectApprovedDataRequestInCreateDialog();
+        const createButton = screen.getByRole('button', {
+          name: 'Create Subscription',
+        });
+        expect(createButton.hasAttribute('disabled')).toBe(true);
+
+        fireEvent.change(screen.getByLabelText(/Databricks Account ID/), {
+          target: { value: '   ' },
+        });
+        fireEvent.change(screen.getByLabelText(/Databricks Workspace Name/), {
+          target: { value: TEST_DATABRICKS_TARGET.workspaceName },
+        });
+        expect(createButton.hasAttribute('disabled')).toBe(true);
+        // as pressing Enter in a field would
+        fireEvent.submit(guaranteeNonNullable(createButton.closest('form')));
+        expect(createDataRequestSubscriptionSpy).not.toHaveBeenCalled();
+
+        fireEvent.change(screen.getByLabelText(/Databricks Account ID/), {
+          target: { value: ` ${TEST_DATABRICKS_TARGET.accountId} ` },
+        });
+        expect(createButton.hasAttribute('disabled')).toBe(false);
+        fireEvent.click(createButton);
+
+        await waitFor(() => {
+          expect(createDataRequestSubscriptionSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(createDataRequestSubscriptionSpy.mock.calls[0]?.[0]).toEqual({
+          dataRequestId: 'approved-data-request-id',
+          target: TEST_DATABRICKS_TARGET,
+        });
+      });
+
+      test("Create New Subscription offers Snowflake and Databricks for an access point group deployed to both, and suggests the account's known workspaces", async () => {
+        const { createDataRequestSubscriptionSpy } =
+          await setupDataRequestSubscriptionTest(
+            mockSDLCDataProductSnowflakeAndDatabricksAPG,
+            [
+              TEST_SNOWFLAKE_TARGET,
+              {
+                _type: 'Databricks',
+                accountId: 'account-1',
+                workspaceName: 'workspace-1',
+              },
+              {
+                _type: 'Databricks',
+                accountId: 'account-2',
+                workspaceName: 'workspace-2',
+              },
+            ],
+          );
+        await selectApprovedDataRequestInCreateDialog();
+
+        expect(getTargetTypeSelect().textContent).toBe('Snowflake');
+        expect(screen.getByLabelText(/Snowflake Account ID/)).toBeDefined();
+        fireEvent.mouseDown(getTargetTypeSelect());
+        const targetTypes = await screen.findByRole('listbox');
+        expect(
+          within(targetTypes)
+            .getAllByRole('option')
+            .map((option) => option.textContent),
+        ).toEqual(['Snowflake', 'Databricks']);
+        fireEvent.click(within(targetTypes).getByText('Databricks'));
+
+        expect(screen.queryByLabelText(/Snowflake Account ID/)).toBeNull();
+        fireEvent.change(
+          await screen.findByLabelText(/Databricks Account ID/),
+          {
+            target: { value: 'account' },
+          },
+        );
+        fireEvent.click(
+          await screen.findByRole('option', { name: 'account-1' }),
+        );
+        fireEvent.change(screen.getByLabelText(/Databricks Workspace Name/), {
+          target: { value: 'workspace' },
+        });
+        const workspace = await screen.findByRole('option', {
+          name: 'workspace-1',
+        });
+        expect(
+          screen.queryByRole('option', { name: 'workspace-2' }),
+        ).toBeNull();
+        fireEvent.click(workspace);
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Create Subscription' }),
+        );
+
+        await waitFor(() => {
+          expect(createDataRequestSubscriptionSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(createDataRequestSubscriptionSpy.mock.calls[0]?.[0]).toEqual({
+          dataRequestId: 'approved-data-request-id',
+          target: {
+            _type: 'Databricks',
+            accountId: 'account-1',
+            workspaceName: 'workspace-1',
+          },
+        });
+      });
+
+      test('Create New Subscription sends the Snowflake account it shows, after switching target types', async () => {
+        const { createDataRequestSubscriptionSpy } =
+          await setupDataRequestSubscriptionTest(
+            mockSDLCDataProductSnowflakeAndDatabricksAPG,
+            [TEST_SNOWFLAKE_TARGET],
+          );
+        await selectApprovedDataRequestInCreateDialog();
+        const createButton = screen.getByRole('button', {
+          name: 'Create Subscription',
+        });
+        const switchTargetType = async (targetType: string) => {
+          fireEvent.mouseDown(getTargetTypeSelect());
+          fireEvent.click(
+            within(await screen.findByRole('listbox')).getByText(targetType),
+          );
+          await waitFor(() => {
+            expect(screen.queryByRole('listbox')).toBeNull();
+          });
+        };
+
+        expect(createButton.hasAttribute('disabled')).toBe(true);
+        fireEvent.change(screen.getByLabelText(/Snowflake Account ID/), {
+          target: { value: '   ' },
+        });
+        expect(createButton.hasAttribute('disabled')).toBe(true);
+
+        // an account picked from the suggestions
+        fireEvent.change(screen.getByLabelText(/Snowflake Account ID/), {
+          target: { value: 'TEST' },
+        });
+        fireEvent.click(
+          await screen.findByRole('option', {
+            name: TEST_SNOWFLAKE_TARGET.snowflakeAccountId,
+          }),
+        );
+        await switchTargetType('Databricks');
+        await switchTargetType('Snowflake');
+        const accountInput =
+          screen.getByLabelText<HTMLInputElement>(/Snowflake Account ID/);
+        expect(accountInput.value).toBe(
+          TEST_SNOWFLAKE_TARGET.snowflakeAccountId,
+        );
+
+        // then another typed over it, without Enter
+        fireEvent.change(accountInput, {
+          target: { value: 'OTHER_SNOWFLAKE_ACCOUNT' },
+        });
+        fireEvent.click(createButton);
+
+        await waitFor(() => {
+          expect(createDataRequestSubscriptionSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(createDataRequestSubscriptionSpy.mock.calls[0]?.[0]).toEqual({
+          dataRequestId: 'approved-data-request-id',
+          target: {
+            _type: 'Snowflake',
+            snowflakeAccountId: 'OTHER_SNOWFLAKE_ACCOUNT',
+            snowflakeRegion: 'AWS_US_EAST_1',
+            snowflakeNetwork: 'GOLDMAN',
+          },
+        });
+      });
+
+      test('Create New Subscription says it cannot create a subscription for an access point group deployed only to platforms it cannot subscribe to', async () => {
+        await setupDataRequestSubscriptionTest(
+          buildMockSDLCDataProductWithGroupTargets(['BigQuery']),
+        );
+        await selectApprovedDataRequestInCreateDialog();
+
+        await screen.findByText(
+          'Subscriptions cannot be created for an access point group deployed to BigQuery.',
+        );
+        expect(document.getElementById('target-type-select')).toBeNull();
+        expect(
+          screen
+            .getByRole('button', { name: 'Create Subscription' })
+            .hasAttribute('disabled'),
+        ).toBe(true);
+      });
+
+      test('lists each subscription with its target type and its target in one column', async () => {
+        const { getSubscriptionsForDataRequestSpy } =
+          await setupDataRequestSubscriptionTest(
+            mockSDLCDataProductSnowflakeAndDatabricksAPG,
+          );
+        getSubscriptionsForDataRequestSpy.mockResolvedValue({
+          subscriptions: [
+            {
+              guid: 'snowflake-subscription-id',
+              dataContractId: 'approved-data-request-id',
+              target: TEST_SNOWFLAKE_TARGET,
+              createdBy: 'test-consumer-user-id',
+            },
+            {
+              guid: 'databricks-subscription-id',
+              dataContractId: 'approved-data-request-id',
+              target: TEST_DATABRICKS_TARGET,
+              createdBy: 'test-consumer-user-id',
+            },
+          ],
+        });
+
+        await openSubscriptionsModal();
+        fireEvent.click(await screen.findByLabelText('Mine Only'));
+
+        await screen.findByText(
+          `${TEST_DATABRICKS_TARGET.accountId}/${TEST_DATABRICKS_TARGET.workspaceName}`,
+        );
+        expect(
+          screen.getByText(
+            `${TEST_SNOWFLAKE_TARGET.snowflakeAccountId} (${TEST_SNOWFLAKE_TARGET.snowflakeRegion}, ${TEST_SNOWFLAKE_TARGET.snowflakeNetwork})`,
+          ),
+        ).toBeDefined();
+        expect(screen.getByText('Databricks')).toBeDefined();
+        expect(screen.getByText('Snowflake')).toBeDefined();
+        expect(screen.getByText('Target')).toBeDefined();
+        expect(screen.queryByText('Snowflake Account ID')).toBeNull();
+        expect(screen.queryByText('Databricks Workspace')).toBeNull();
       });
     });
   });

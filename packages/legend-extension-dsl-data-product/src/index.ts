@@ -66,6 +66,7 @@ export {
 
 export * from './utils/DataContractUtils.js';
 export * from './utils/DataProductIngestUtils.js';
+export * from './utils/DataSubscriptionUtils.js';
 export * from './utils/LakehouseUtils.js';
 export * from './utils/SDLCDataProductResolver.js';
 

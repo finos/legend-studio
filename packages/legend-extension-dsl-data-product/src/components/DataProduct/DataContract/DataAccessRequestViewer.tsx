@@ -42,11 +42,7 @@ import {
   TimelineOppositeContent,
   TimelineSeparator,
 } from '@mui/lab';
-import {
-  V1_ProducerScope,
-  V1_ResourceType,
-  V1_SnowflakeTarget,
-} from '@finos/legend-graph';
+import { V1_ProducerScope, V1_ResourceType } from '@finos/legend-graph';
 import React, {
   useCallback,
   useEffect,
@@ -84,6 +80,7 @@ import {
   getOrganizationalScopeTypeName,
   renderOrganizationalScopeConsumer,
 } from '../../../utils/LakehouseUtils.js';
+import { describeDataSubscriptionTarget } from '../../../utils/DataSubscriptionUtils.js';
 import { UserRenderer } from '../../UserRenderer/UserRenderer.js';
 
 import {
@@ -931,6 +928,9 @@ export const DataAccessRequestContent = observer(
           {viewerState.resourceType} on data product {viewerState.resourceId}.
         </Box>
       );
+    const autoCreatedSubscriptionTarget = describeDataSubscriptionTarget(
+      viewerState.subscription?.target,
+    );
 
     return (
       <>
@@ -989,8 +989,8 @@ export const DataAccessRequestContent = observer(
               className="marketplace-lakehouse-entitlements__data-access-request-viewer__footer__subscription-info"
             >
               A subscription has been auto-created for you
-              {viewerState.subscription.target instanceof V1_SnowflakeTarget
-                ? ` with Snowflake account ${viewerState.subscription.target.snowflakeAccountId}`
+              {autoCreatedSubscriptionTarget
+                ? ` with ${autoCreatedSubscriptionTarget}`
                 : ''}
               .
             </Alert>

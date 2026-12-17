@@ -87,15 +87,28 @@ test('switches to All Subscriptions tab and displays subscriptions table with co
     expect(screen.getByText('Subscription Id')).toBeDefined();
     expect(screen.getByText('Contract ID')).toBeDefined();
     expect(screen.getByText('Target Type')).toBeDefined();
-    expect(screen.getByText('Snowflake Account ID')).toBeDefined();
-    expect(screen.getByText('Snowflake Region')).toBeDefined();
-    expect(screen.getByText('Snowflake Network')).toBeDefined();
+    expect(screen.getByText('Target')).toBeDefined();
     expect(screen.getByText('Created By')).toBeDefined();
+    // one Target column, not a column per target type
+    expect(screen.queryByText('Snowflake Account ID')).toBeNull();
+    expect(screen.queryByText('Databricks Workspace')).toBeNull();
 
     expect(screen.getByText('subscription-789')).toBeDefined();
     expect(screen.getByText('contract-123')).toBeDefined();
     expect(screen.getAllByText('Snowflake')).toHaveLength(2);
-    expect(screen.getByText('account-123')).toBeDefined();
+    expect(
+      screen.getByText('account-123 (AWS_US_EAST_1, PUBLIC)'),
+    ).toBeDefined();
+    expect(
+      screen.getByText('account-456 (AWS_US_EAST_1, GOLDMAN)'),
+    ).toBeDefined();
     expect(screen.getByText('subscriber.user')).toBeDefined();
+
+    expect(screen.getByText('subscription-202')).toBeDefined();
+    expect(screen.getByText('Databricks')).toBeDefined();
+    expect(
+      screen.getByText('databricks-account-789/databricks-workspace-789'),
+    ).toBeDefined();
+    expect(screen.queryByText('Unknown')).toBeNull();
   });
 });
