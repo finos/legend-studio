@@ -4795,7 +4795,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jest/test-sequencer@npm:^29.7.0":
+"@jest/test-sequencer@npm:29.7.0, @jest/test-sequencer@npm:^29.7.0":
   version: 29.7.0
   resolution: "@jest/test-sequencer@npm:29.7.0"
   dependencies:
@@ -14564,6 +14564,7 @@ __metadata:
     "@finos/eslint-plugin-legend-studio": "workspace:*"
     "@finos/legend-dev-utils": "workspace:*"
     "@finos/stylelint-config-legend-studio": "workspace:*"
+    "@jest/test-sequencer": "npm:29.7.0"
     "@types/node": "npm:22.13.10"
     chalk: "npm:5.4.1"
     cross-env: "npm:7.0.3"

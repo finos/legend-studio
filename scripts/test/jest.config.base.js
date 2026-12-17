@@ -163,6 +163,8 @@ export const getBaseJestConfig = (isGlobal) => {
   return isGlobal
     ? {
         ...config,
+        // Give every shard about the same amount of work when the run is split with `--shard`
+        testSequencer: resolve(__dirname, './balancedShardTestSequencer.cjs'),
         collectCoverageFrom: [
           '<rootDir>/packages/*/**/*.[jt]s?(x)',
           '!<rootDir>/packages/*/*.js',
