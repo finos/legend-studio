@@ -1,5 +1,11 @@
 # @finos/legend-cube-builder
 
+## 0.0.27
+
+### Patch Changes
+
+- [#6035](https://github.com/finos/legend-studio/pull/6035) [`3042464`](https://github.com/finos/legend-studio/commit/30424641ff20d46292d6d9945a7e111f9a500f32) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - A definition's flow names the steps of the platform's `asOf()`, `asReproducible()`, `forWatermarkId()` and `forVectorJSON()`, and checks the steps after them.
+
 ## 0.0.26
 
 ### Patch Changes

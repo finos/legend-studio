@@ -1,5 +1,7 @@
 # @finos/legend-extension-assortment
 
+## 0.0.511
+
 ## 0.0.510
 
 ### Patch Changes

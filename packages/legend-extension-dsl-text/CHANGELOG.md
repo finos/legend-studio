@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-text
 
+## 6.0.533
+
 ## 6.0.532
 
 ### Patch Changes

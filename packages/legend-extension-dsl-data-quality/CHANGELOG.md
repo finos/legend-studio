@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-data-quality
 
+## 2.1.115
+
 ## 2.1.114
 
 ### Patch Changes

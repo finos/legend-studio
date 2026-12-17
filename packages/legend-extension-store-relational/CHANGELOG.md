@@ -1,5 +1,7 @@
 # @finos/legend-extension-store-relational
 
+## 0.0.605
+
 ## 0.0.604
 
 ### Patch Changes

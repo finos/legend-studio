@@ -1,5 +1,7 @@
 # @finos/legend-application-query
 
+## 13.8.85
+
 ## 13.8.84
 
 ### Patch Changes

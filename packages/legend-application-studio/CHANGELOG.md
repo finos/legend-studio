@@ -1,5 +1,7 @@
 # @finos/legend-application-studio
 
+## 28.22.19
+
 ## 28.22.18
 
 ### Patch Changes

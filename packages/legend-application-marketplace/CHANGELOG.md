@@ -1,5 +1,11 @@
 # @finos/legend-application-marketplace
 
+## 0.5.32
+
+### Patch Changes
+
+- [#6037](https://github.com/finos/legend-studio/pull/6037) [`d0dd7ee`](https://github.com/finos/legend-studio/commit/d0dd7eedc90868e07e20471f0cc29b01dd9bb158) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Create New Subscription in the marketplace data product viewer can now create a Databricks subscription, to a Databricks account and workspace, suggested from the existing Databricks subscriptions. It offers only the target types the access point group is deployed to, and says so when it can create none. A typed Snowflake account is now sent without pressing Enter, and is always the one the field shows. The subscriptions grids name each target type, and show what each subscription delivers to in one Target column (a Snowflake account with its region and network, or a Databricks account and workspace), whose tooltip names each part, in place of the Snowflake Account ID, Region and Network columns. The auto-created subscription of a data access request names its Databricks workspace.
+
 ## 0.5.31
 
 ### Patch Changes

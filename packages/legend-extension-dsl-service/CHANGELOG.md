@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-service
 
+## 1.0.544
+
 ## 1.0.543
 
 ### Patch Changes
