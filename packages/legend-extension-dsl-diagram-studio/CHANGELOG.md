@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-diagram-studio
 
+## 0.0.125
+
 ## 0.0.124
 
 ### Patch Changes

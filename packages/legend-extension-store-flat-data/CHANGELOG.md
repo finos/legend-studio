@@ -1,5 +1,7 @@
 # @finos/legend-extension-store-flat-data
 
+## 0.0.605
+
 ## 0.0.604
 
 ### Patch Changes

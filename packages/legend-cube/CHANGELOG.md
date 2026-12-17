@@ -1,5 +1,11 @@
 # @finos/legend-cube
 
+## 0.0.16
+
+### Patch Changes
+
+- [#6035](https://github.com/finos/legend-studio/pull/6035) [`3042464`](https://github.com/finos/legend-studio/commit/30424641ff20d46292d6d9945a7e111f9a500f32) ([@MauricioUyaguari](https://github.com/MauricioUyaguari)) - Add the platform's `asOf()` and `asReproducible()`, which a data product's access points call, and `forWatermarkId()` and `forVectorJSON()`, which queries call, to Cube's list of relation functions: each keeps its input's columns and types.
+
 ## 0.0.15
 
 ### Patch Changes

@@ -1,5 +1,7 @@
 # @finos/legend-vscode-extension-dependencies
 
+## 4.0.344
+
 ## 4.0.343
 
 ### Patch Changes

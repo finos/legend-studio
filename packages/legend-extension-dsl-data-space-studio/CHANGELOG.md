@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-data-space-studio
 
+## 0.2.19
+
 ## 0.2.18
 
 ### Patch Changes

@@ -1,5 +1,7 @@
 # @finos/legend-extension-store-service-store
 
+## 2.0.533
+
 ## 2.0.532
 
 ### Patch Changes

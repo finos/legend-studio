@@ -1,5 +1,7 @@
 # @finos/legend-application-repl-deployment
 
+## 13.296.0
+
 ## 13.295.0
 
 ### Patch Changes

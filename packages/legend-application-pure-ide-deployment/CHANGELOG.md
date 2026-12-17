@@ -1,5 +1,7 @@
 # @finos/legend-application-pure-ide-deployment
 
+## 13.296.0
+
 ## 13.295.0
 
 ### Patch Changes

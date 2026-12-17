@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-persistence
 
+## 5.0.534
+
 ## 5.0.533
 
 ### Patch Changes

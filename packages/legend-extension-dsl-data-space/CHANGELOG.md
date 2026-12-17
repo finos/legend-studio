@@ -1,5 +1,7 @@
 # @finos/legend-extension-dsl-data-space
 
+## 10.4.287
+
 ## 10.4.286
 
 ### Patch Changes
