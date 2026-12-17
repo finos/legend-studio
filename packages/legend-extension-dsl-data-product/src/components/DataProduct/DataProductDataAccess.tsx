@@ -379,10 +379,7 @@ export const SqlPlaygroundScreen = observer(
     const dataProductOrigin =
       dataAccessState.entitlementsDataProductDetails.origin;
     const targetEnvironment =
-      accessPointState.accessPoint instanceof V1_LakehouseAccessPoint &&
-      accessPointState.accessPoint.targetEnvironment
-        ? accessPointState.accessPoint.targetEnvironment.toLocaleLowerCase()
-        : undefined;
+      accessPointState.supportedLakehouseComputeTarget?.toLocaleLowerCase();
     const connectionString =
       dataProductOrigin instanceof V1_SdlcDeploymentDataProductOrigin &&
       targetEnvironment
@@ -1962,13 +1959,6 @@ export const DataProductAccessPointViewer = observer(
     dataAccessState: DataProductDataAccessState | undefined;
   }) => {
     const { accessPointState, dataAccessState } = props;
-    const targetEnvironment =
-      accessPointState.accessPoint instanceof V1_LakehouseAccessPoint
-        ? accessPointState.accessPoint.targetEnvironment
-        : undefined;
-    const targetEnvironmentIcon = targetEnvironment
-      ? getLakehouseTargetEnvironmentIcon(targetEnvironment)
-      : undefined;
     const accessPointId = accessPointState.accessPoint.id;
     const displayedTitle = accessPointState.accessPoint.title ?? accessPointId;
 
@@ -2002,24 +1992,33 @@ export const DataProductAccessPointViewer = observer(
                     label="access point ID"
                   />
                 )}
-                {targetEnvironment && (
-                  <Chip
-                    className={clsx(
-                      'data-product__viewer__access-point__platform-chip',
-                      {
-                        'data-product__viewer__access-point__platform-chip--snowflake':
-                          targetEnvironment === LakehouseTargetEnv.Snowflake,
-                        'data-product__viewer__access-point__platform-chip--databricks':
-                          targetEnvironment === LakehouseTargetEnv.Databricks,
-                      },
-                    )}
-                    size="small"
-                    {...(targetEnvironmentIcon
-                      ? { icon: targetEnvironmentIcon }
-                      : {})}
-                    label={targetEnvironment.toUpperCase()}
-                    title="Target compute platform"
-                  />
+                {accessPointState.lakehouseTargetEnvironments.map(
+                  (targetEnvironment) => {
+                    const targetEnvironmentIcon =
+                      getLakehouseTargetEnvironmentIcon(targetEnvironment);
+                    return (
+                      <Chip
+                        key={targetEnvironment}
+                        className={clsx(
+                          'data-product__viewer__access-point__platform-chip',
+                          {
+                            'data-product__viewer__access-point__platform-chip--snowflake':
+                              targetEnvironment ===
+                              LakehouseTargetEnv.Snowflake,
+                            'data-product__viewer__access-point__platform-chip--databricks':
+                              targetEnvironment ===
+                              LakehouseTargetEnv.Databricks,
+                          },
+                        )}
+                        size="small"
+                        {...(targetEnvironmentIcon
+                          ? { icon: targetEnvironmentIcon }
+                          : {})}
+                        label={targetEnvironment.toUpperCase()}
+                        title="Target compute platform"
+                      />
+                    );
+                  },
                 )}
               </div>
               {!isDescriptionSameAsTitle(

@@ -195,6 +195,65 @@ export const mockSDLCDataProductDatabricksAP: V1_DataProduct = deserialize(
   },
 );
 
+// Its access point group declares the targets, as Studio writes them: the
+// access points then carry none of their own, unless written by hand
+const buildMockSDLCDataProductWithGroupTargets = (
+  targets: string[],
+  accessPointTargetEnvironment?: string,
+): V1_DataProduct =>
+  deserialize(V1_dataProductModelSchema([]), {
+    _type: 'dataProduct',
+    package: 'test',
+    name: 'Mock_SDLC_DataProduct',
+    title: 'Mock SDLC Data Product',
+    description:
+      'Comprehensive customer analytics data for business intelligence and reporting',
+    accessPointGroups: [
+      {
+        _type: 'defaultAccessPointGroup',
+        id: 'GROUP1',
+        title: 'Main Group Test',
+        description: 'Test access point group',
+        targets,
+        accessPoints: [
+          {
+            _type: 'lakehouseAccessPoint',
+            id: 'customer_demographics',
+            title: 'Customer Demographics',
+            description: 'Customer demographics data access point',
+            ...(accessPointTargetEnvironment
+              ? { targetEnvironment: accessPointTargetEnvironment }
+              : {}),
+            func: {
+              _type: 'lambda',
+              body: [
+                {
+                  _type: 'classInstance',
+                  type: 'I',
+                  value: {
+                    metadata: false,
+                    path: ['test', 'IngestDefinition'],
+                  },
+                },
+              ],
+              parameters: [],
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+export const mockSDLCDataProductDatabricksAPG =
+  buildMockSDLCDataProductWithGroupTargets(['Databricks']);
+
+export const mockSDLCDataProductSnowflakeAndDatabricksAPG =
+  buildMockSDLCDataProductWithGroupTargets(['Snowflake', 'Databricks']);
+
+// Lakehouse deploys it to its group's targets, not to its own
+export const mockSDLCDataProductDatabricksAPGOverridingSnowflakeAP =
+  buildMockSDLCDataProductWithGroupTargets(['Databricks'], 'Snowflake');
+
 export const mockSDLCDataProductParameterizedAP: V1_DataProduct = deserialize(
   V1_dataProductModelSchema([]),
   {

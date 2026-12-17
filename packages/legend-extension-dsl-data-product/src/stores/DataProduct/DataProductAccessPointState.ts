@@ -89,6 +89,8 @@ export class DataProductAccessPointState {
       definitionFlowState: false,
       isCollapsed: computed,
       entitlementsDataProductDetails: computed,
+      lakehouseTargetEnvironments: computed,
+      supportedLakehouseComputeTarget: computed,
       unsupportedLakehouseComputeTarget: computed,
       isParameterized: computed,
       parameters: computed,
@@ -150,15 +152,40 @@ export class DataProductAccessPointState {
     return this.apgState.dataProductViewerState.entitlementsDataProductDetails;
   }
 
-  get unsupportedLakehouseComputeTarget(): string | undefined {
-    if (
-      this.accessPoint instanceof V1_LakehouseAccessPoint &&
-      this.accessPoint.targetEnvironment &&
-      !isAccessPointTargetEnvSupported(this.accessPoint.targetEnvironment)
-    ) {
-      return this.accessPoint.targetEnvironment;
+  /**
+   * The compute platforms it is deployed to. Its group's targets, when the
+   * group declares any, win over its own target, as Lakehouse resolves them:
+   * Studio clears the access points' targets when the group gets one.
+   */
+  get lakehouseTargetEnvironments(): string[] {
+    if (!(this.accessPoint instanceof V1_LakehouseAccessPoint)) {
+      return [];
     }
-    return undefined;
+    const groupTargets = this.apgState.apg.targets ?? [];
+    if (groupTargets.length) {
+      return Array.from(new Set(groupTargets));
+    }
+    return this.accessPoint.targetEnvironment
+      ? [this.accessPoint.targetEnvironment]
+      : [];
+  }
+
+  /**
+   * The platform the viewer's own query features run against. Lakehouse
+   * deploys the access point to every target, so one supported target is
+   * enough.
+   */
+  get supportedLakehouseComputeTarget(): string | undefined {
+    return this.lakehouseTargetEnvironments.find(
+      isAccessPointTargetEnvSupported,
+    );
+  }
+
+  get unsupportedLakehouseComputeTarget(): string | undefined {
+    const targets = this.lakehouseTargetEnvironments;
+    return targets.length && !this.supportedLakehouseComputeTarget
+      ? targets.join(', ')
+      : undefined;
   }
 
   get isParameterized(): boolean {

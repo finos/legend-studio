@@ -34,7 +34,10 @@ import {
   mockEntitlementsSDLCDataProduct,
   mockSDLCDataProduct,
   mockSDLCDataProductDatabricksAP,
+  mockSDLCDataProductDatabricksAPG,
+  mockSDLCDataProductDatabricksAPGOverridingSnowflakeAP,
   mockSDLCDataProductParameterizedAP,
+  mockSDLCDataProductSnowflakeAndDatabricksAPG,
 } from '../__test-utils__/TEST_DATA__LakehouseDataProducts.js';
 import { createSpy } from '@finos/legend-shared/test';
 import { IngestDeploymentServerConfig } from '@finos/legend-server-lakehouse';
@@ -590,6 +593,71 @@ describe('DataProductViewer', () => {
 
       await screen.findByRole('button', { name: 'Open SQL Playground' });
       expect(screen.queryByText(unsupportedMessage)).toBeNull();
+    });
+
+    test('SQL and Datacube tabs show the unsupported message when the access point group targets Databricks', async () => {
+      await setupLakehouseDataProductTest(
+        mockSDLCDataProductDatabricksAPG,
+        mockEntitlementsSDLCDataProduct,
+        [],
+        [],
+        projectGAVCoordinates,
+      );
+
+      await screen.findByText('Mock SDLC Data Product');
+      expect(screen.getByTitle('Target compute platform').textContent).toBe(
+        'DATABRICKS',
+      );
+      fireEvent.click(await screen.findByRole('tab', { name: 'SQL' }));
+      await screen.findByText(unsupportedMessage);
+
+      fireEvent.click(await screen.findByRole('tab', { name: 'Datacube' }));
+      await screen.findByText(unsupportedMessage);
+    });
+
+    test("the access point group's targets win over the access point's own", async () => {
+      await setupLakehouseDataProductTest(
+        mockSDLCDataProductDatabricksAPGOverridingSnowflakeAP,
+        mockEntitlementsSDLCDataProduct,
+        [],
+        [],
+        projectGAVCoordinates,
+      );
+
+      await screen.findByText('Mock SDLC Data Product');
+      expect(
+        screen
+          .getAllByTitle('Target compute platform')
+          .map((chip) => chip.textContent),
+      ).toEqual(['DATABRICKS']);
+      fireEvent.click(await screen.findByRole('tab', { name: 'SQL' }));
+      await screen.findByText(unsupportedMessage);
+    });
+
+    test('SQL tab renders normally when the access point group targets Snowflake among others', async () => {
+      await setupLakehouseDataProductTest(
+        mockSDLCDataProductSnowflakeAndDatabricksAPG,
+        mockEntitlementsSDLCDataProduct,
+        [],
+        [],
+        projectGAVCoordinates,
+      );
+
+      await screen.findByText('Mock SDLC Data Product');
+      expect(
+        screen
+          .getAllByTitle('Target compute platform')
+          .map((chip) => chip.textContent),
+      ).toEqual(['SNOWFLAKE', 'DATABRICKS']);
+      fireEvent.click(await screen.findByRole('tab', { name: 'SQL' }));
+
+      await screen.findByRole('button', { name: 'Open SQL Playground' });
+      expect(screen.queryByText(/This feature is not supported/)).toBeNull();
+      expect(
+        (await screen.findByTitle('Copy Connection String')).hasAttribute(
+          'disabled',
+        ),
+      ).toBe(false);
     });
   });
 
