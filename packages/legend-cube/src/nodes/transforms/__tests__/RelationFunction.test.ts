@@ -127,6 +127,37 @@ describe("Cube's list of relation functions", () => {
     expect(getCubeRelationInputCount('latest')).toBe(1);
   });
 
+  test.each([
+    ['asOf', 'meta::external::catalog::dataProduct::transformation::asOf'],
+    [
+      'asReproducible',
+      'meta::external::catalog::dataProduct::transformation::asReproducible',
+    ],
+    ['forWatermarkId', 'meta::lakehouse::forWatermarkId'],
+    ['forVectorJSON', 'meta::lakehouse::forVectorJSON'],
+  ])(
+    "finds the platform's %s(), which keeps its input's columns, by its name and by its path, %s",
+    (name, path) => {
+      const entry = findCubeRelationFunction(name);
+      expect(entry?.path).toBe(path);
+      expect(findCubeRelationFunction(path)).toBe(entry);
+      expect(entry?.columns).toBe(CubeRelationFunctionColumns.SAME_AS_INPUT);
+      expect(getCubeRelationInputCount(name)).toBe(1);
+      expect(
+        isCubeLambdaSource(
+          func(path, [ingestAccessor(['test::Ingest', 'TRADES'])]),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  test("doesn't take the lake's forVectorJson(), a name of another case, for the lakehouse's forVectorJSON()", () => {
+    expect(findCubeRelationFunction('forVectorJson')).toBeUndefined();
+    expect(
+      findCubeRelationFunction('meta::datalake::functions::forVectorJson'),
+    ).toBeUndefined();
+  });
+
   test("counts a listed function's relations, and doesn't take a call of one by its path for a source", () => {
     expect(getCubeRelationInputCount('union')).toBe(2);
     expect(getCubeRelationInputCount('project')).toBe(1);

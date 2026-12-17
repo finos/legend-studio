@@ -92,6 +92,19 @@ const filter = (relation: unknown, name: string, value: string): unknown =>
     body: [call('equal', column('p', name), { _type: 'string', value })],
   });
 
+/** A parameter of the definition, as the engine's grammar declares one: `<name>: <type>[1]` */
+const parameterOf = (name: string, type: string): unknown => ({
+  _type: 'var',
+  name,
+  genericType: {
+    rawType: { _type: 'packageableType', fullPath: type },
+    typeArguments: [],
+    multiplicityArguments: [],
+    typeVariableValues: [],
+  },
+  multiplicity: { lowerBound: 1, upperBound: 1 },
+});
+
 const COLUMNS = ['BUSINESS_DATE', 'INSTRUMENT_ID', 'QUANTITY'];
 
 const stepTypes = (flow: CubeDefinitionFlowReading): string[] =>
@@ -401,5 +414,145 @@ describe("A function of Cube's list", () => {
     expect(describeCubeDefinitionUncheckedFunctions(flow)).toBe(
       "Cube doesn't know the columns Project gives, so the steps after it aren't checked.",
     );
+  });
+});
+
+describe("The platform's functions that read the rows of a date, a watermark or batches", () => {
+  test("an access point's asOf($busDate) keeps its input's columns, so the steps after it are checked, and reads the business date", () => {
+    const flow = asFlow(
+      readCubeDefinition(
+        lambdaOf(
+          filter(
+            call('asOf', select(dataSet('EOD_POSITIONS'), ...COLUMNS), {
+              _type: 'var',
+              name: 'busDate',
+            }),
+            'INSTRUMENT_ID',
+            'XYZ',
+          ),
+          [parameterOf('busDate', 'Date')],
+        ),
+        withIngestDefinition,
+      ),
+    );
+    expect(stepTypes(flow)).toEqual([
+      'ingestDataset',
+      'restrict',
+      RelationFunction.TYPE,
+      'filter',
+    ]);
+    const [, restricted, asOf, filtered] = flow.steps;
+    const node = relationFunctionOf(flow, asOf?.id ?? '');
+    expect(node.title).toBe('As Of');
+    expect(node.values).toEqual(['$busDate']);
+    expect(
+      flow.parameters.map((parameter) => [parameter.name, parameter.stepIds]),
+    ).toEqual([['busDate', [asOf?.id]]]);
+    expect(flow.relationFunctions).toEqual([
+      { stepId: asOf?.id, name: 'asOf', listed: true, columnsKnown: true },
+    ]);
+    expect(columnsOf(flow, asOf?.id ?? '')).toEqual(
+      columnsOf(flow, restricted?.id ?? ''),
+    );
+    expect(columnsOf(flow, filtered?.id ?? '')).toEqual(
+      columnsOf(flow, asOf?.id ?? ''),
+    );
+    expect(flow.uncheckedStepIds).toEqual([]);
+    expect(describeCubeDefinitionUncheckedFunctions(flow)).toBeUndefined();
+  });
+
+  test("an access point's asReproducible($watermark) gives its input's rows and columns, and reads the watermark", () => {
+    const flow = asFlow(
+      readCubeDefinition(
+        lambdaOf(
+          call(
+            'asReproducible',
+            filter(dataSet('EOD_POSITIONS'), 'STATUS', 'OPEN'),
+            { _type: 'var', name: 'watermark' },
+          ),
+          [parameterOf('watermark', 'String')],
+        ),
+        withIngestDefinition,
+      ),
+    );
+    expect(stepTypes(flow)).toEqual([
+      'ingestDataset',
+      'filter',
+      RelationFunction.TYPE,
+    ]);
+    const [, filtered, reproducible] = flow.steps;
+    expect(flow.outputStepId).toBe(reproducible?.id);
+    const node = relationFunctionOf(flow, reproducible?.id ?? '');
+    expect(node.title).toBe('As Reproducible');
+    expect(node.values).toEqual(['$watermark']);
+    expect(flow.parameters[0]?.stepIds).toEqual([reproducible?.id]);
+    expect(columnsOf(flow, reproducible?.id ?? '')).toEqual(
+      columnsOf(flow, filtered?.id ?? ''),
+    );
+    expect(flow.relationFunctions[0]).toMatchObject({
+      name: 'asReproducible',
+      listed: true,
+      columnsKnown: true,
+    });
+  });
+
+  test("a query's forVectorJSON(…) keeps its input's columns, so the steps after it are checked, and keeps the batches as Pure prints them", () => {
+    const flow = asFlow(
+      readCubeDefinition(
+        lambdaOf(
+          filter(
+            call('forVectorJSON', dataSet('EOD_POSITIONS'), {
+              _type: 'string',
+              value: '{"test__Ingest": {"batchId": 102}}',
+            }),
+            'STATUS',
+            'OPEN',
+          ),
+        ),
+        withIngestDefinition,
+      ),
+    );
+    expect(stepTypes(flow)).toEqual([
+      'ingestDataset',
+      RelationFunction.TYPE,
+      'filter',
+    ]);
+    const [source, vector, filtered] = flow.steps;
+    const node = relationFunctionOf(flow, vector?.id ?? '');
+    expect(node.title).toBe('For Vector JSON');
+    expect(node.values).toEqual([`'{"test__Ingest": {"batchId": 102}}'`]);
+    expect(columnsOf(flow, vector?.id ?? '')).toEqual(
+      columnsOf(flow, source?.id ?? ''),
+    );
+    expect(columnsOf(flow, filtered?.id ?? '')).toEqual(
+      columnsOf(flow, vector?.id ?? ''),
+    );
+    expect(flow.uncheckedStepIds).toEqual([]);
+  });
+
+  test("a query's forWatermarkId(…) is found by its path too, and not taken for a source", () => {
+    const flow = asFlow(
+      readCubeDefinition(
+        lambdaOf(
+          call('meta::lakehouse::forWatermarkId', dataSet('EOD_POSITIONS'), {
+            _type: 'string',
+            value: 'eod-2026-12-11',
+          }),
+        ),
+        withIngestDefinition,
+      ),
+    );
+    expect(stepTypes(flow)).toEqual(['ingestDataset', RelationFunction.TYPE]);
+    const node = relationFunctionOf(flow, flow.outputStepId);
+    expect(node.title).toBe('For Watermark ID');
+    expect(node.values).toEqual([`'eod-2026-12-11'`]);
+    expect(flow.relationFunctions).toEqual([
+      {
+        stepId: flow.outputStepId,
+        name: 'meta::lakehouse::forWatermarkId',
+        listed: true,
+        columnsKnown: true,
+      },
+    ]);
   });
 });
