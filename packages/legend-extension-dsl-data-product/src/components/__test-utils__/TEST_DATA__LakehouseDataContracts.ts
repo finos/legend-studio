@@ -440,6 +440,19 @@ export const mockAutoCreatedSubscription: V1_DataSubscription = deserialize(
   },
 );
 
+export const mockAutoCreatedDatabricksSubscription: V1_DataSubscription =
+  deserialize(V1_dataSubscriptionModelSchema, {
+    guid: 'test-databricks-subscription-guid',
+    dataContractId: 'test-data-contract-id',
+    target: {
+      _type: 'Databricks',
+      accountId: 'test-databricks-account-id',
+      workspaceName: 'test-databricks-workspace',
+    },
+    createdBy: 'test-requester-user-id',
+    createdAt: '2026-01-09T14:30:41.837Z',
+  });
+
 export const mockDataProductDetailsResponse = (
   envType: V1_EntitlementsLakehouseEnvironmentType,
 ): V1_EntitlementsDataProductDetailsResponse => ({

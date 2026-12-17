@@ -85,6 +85,7 @@ import {
   getMockPendingManagerEscalatedTasksResponse,
   getMockSystemAccountNoPrivilegeManagerTasksResponse,
   getMockSystemAccountPendingManagerApprovalTasksResponse,
+  mockAutoCreatedDatabricksSubscription,
   mockAutoCreatedSubscription,
   mockContracts,
 } from '../__test-utils__/TEST_DATA__LakehouseDataContracts.js';
@@ -472,6 +473,20 @@ describe('DataAccessRequestViewer', () => {
         // Verify subscription info in footer
         await screen.findByText(
           `A subscription has been auto-created for you with Snowflake account test-snowflake-account-id.`,
+        );
+      });
+
+      test('Renders the workspace of an auto-created Databricks subscription', async () => {
+        await setupDataContractViewerTest(
+          mockContracts.pendingPrivilegeManager,
+          getMockPendingManagerApprovalTasksResponse(),
+          undefined,
+          undefined,
+          mockAutoCreatedDatabricksSubscription,
+        );
+
+        await screen.findByText(
+          `A subscription has been auto-created for you with Databricks workspace test-databricks-account-id/test-databricks-workspace.`,
         );
       });
     });

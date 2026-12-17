@@ -18,10 +18,13 @@ import { observer } from 'mobx-react-lite';
 import { clsx } from '@finos/legend-art';
 import { DataGrid } from '@finos/legend-lego/data-grid';
 import { Box } from '@mui/material';
+import type { V1_DataSubscription } from '@finos/legend-graph';
 import {
-  type V1_DataSubscription,
-  V1_SnowflakeTarget,
-} from '@finos/legend-graph';
+  DATA_SUBSCRIPTION_TARGET_HEADER_TOOLTIP,
+  getDataSubscriptionTargetLabel,
+  getDataSubscriptionTargetTooltip,
+  getDataSubscriptionTargetTypeLabel,
+} from '@finos/legend-extension-dsl-data-product';
 import type { LakehouseAdminStore } from '../../../stores/lakehouse/admin/LakehouseAdminStore.js';
 import { useMemo, useRef } from 'react';
 import { useAuth } from 'react-oidc-context';
@@ -56,6 +59,7 @@ export const LakehouseAdminSubscriptionsDashboard = observer(
             serverSideDatasource={datasource}
             suppressFieldDotNotation={true}
             suppressContextMenu={false}
+            tooltipShowDelay={500}
             onGridReady={(params) => {
               adminStore.setSubscriptionsGridApi(params.api);
             }}
@@ -79,40 +83,19 @@ export const LakehouseAdminSubscriptionsDashboard = observer(
                 resizable: true,
                 headerName: 'Target Type',
                 valueGetter: (p) =>
-                  p.data?.target instanceof V1_SnowflakeTarget
-                    ? 'Snowflake'
-                    : 'Unknown',
+                  getDataSubscriptionTargetTypeLabel(p.data?.target),
                 flex: 1,
               },
               {
                 minWidth: 50,
                 resizable: true,
-                headerName: 'Snowflake Account ID',
+                headerName: 'Target',
+                headerTooltip: DATA_SUBSCRIPTION_TARGET_HEADER_TOOLTIP,
                 valueGetter: (p) =>
-                  p.data?.target instanceof V1_SnowflakeTarget
-                    ? p.data.target.snowflakeAccountId
-                    : 'Unknown',
-                flex: 1,
-              },
-              {
-                minWidth: 50,
-                resizable: true,
-                headerName: 'Snowflake Region',
-                valueGetter: (p) =>
-                  p.data?.target instanceof V1_SnowflakeTarget
-                    ? p.data.target.snowflakeRegion
-                    : 'Unknown',
-                flex: 1,
-              },
-              {
-                minWidth: 50,
-                resizable: true,
-                headerName: 'Snowflake Network',
-                valueGetter: (p) =>
-                  p.data?.target instanceof V1_SnowflakeTarget
-                    ? p.data.target.snowflakeNetwork
-                    : 'Unknown',
-                flex: 1,
+                  getDataSubscriptionTargetLabel(p.data?.target),
+                tooltipValueGetter: (p) =>
+                  getDataSubscriptionTargetTooltip(p.data?.target),
+                flex: 2,
               },
               {
                 minWidth: 50,

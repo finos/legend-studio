@@ -217,6 +217,7 @@ export class DataProductAPGState {
       fetchUserAccessStatus: flow,
       setUserAccessStatus: action,
       canCreateSubscription: computed,
+      lakehouseTargetEnvironments: computed,
       allApprovedUsers: computed,
       consumerGrant: observable,
       consumerGrantNotFound: observable,
@@ -329,6 +330,21 @@ export class DataProductAPGState {
         (contract) => contract.approvedUsers.length > 0,
       ) ||
       this.approvedDataRequests.length > 0
+    );
+  }
+
+  /**
+   * The compute platforms it is deployed to. A model access point group can
+   * declare targets with no Lakehouse access point to carry them.
+   */
+  get lakehouseTargetEnvironments(): string[] {
+    return Array.from(
+      new Set([
+        ...(this.apg.targets ?? []),
+        ...this.accessPointStates.flatMap(
+          (accessPointState) => accessPointState.lakehouseTargetEnvironments,
+        ),
+      ]),
     );
   }
 

@@ -18,6 +18,7 @@ import { observer } from 'mobx-react-lite';
 import {
   type SelectChangeEvent,
   type TextFieldProps,
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -43,6 +44,7 @@ import {
   V1_AdhocTeam,
   V1_AWSSnowflakeIngestEnvironment,
   V1_ContractState,
+  V1_DatabricksTarget,
   V1_DataContract,
   V1_DataRequest,
   V1_DataSubscriptionTargetType,
@@ -81,8 +83,33 @@ import {
 import type { DataProductDataAccessState } from '../../../stores/DataProduct/DataProductDataAccessState.js';
 import type { DataProductDataAccess_LegendApplicationPlugin_Extension } from '../../../stores/DataProductDataAccess_LegendApplicationPlugin_Extension.js';
 import { DataProductTelemetryHelper } from '../../../__lib__/DataProductTelemetryHelper.js';
+import {
+  DATA_SUBSCRIPTION_TARGET_HEADER_TOOLTIP,
+  getDataSubscriptionTargetLabel,
+  getDataSubscriptionTargetTooltip,
+  getDataSubscriptionTargetTypeLabel,
+} from '../../../utils/DataSubscriptionUtils.js';
 
 const SUBSCRIPTION_TYPE_LABEL = `${SubscriptionSourceType.CONTRACT} / ${SubscriptionSourceType.DATA_REQUEST}`;
+
+const CREATABLE_SUBSCRIPTION_TARGET_TYPES = [
+  V1_DataSubscriptionTargetType.Snowflake,
+  V1_DataSubscriptionTargetType.Databricks,
+];
+
+/**
+ * Lakehouse refuses a subscription on a platform the access point group isn't
+ * deployed to. One that declares no platform gets Snowflake, which Lakehouse
+ * defaults a model access point group to.
+ */
+const getCreatableSubscriptionTargetTypes = (
+  targetEnvironments: string[],
+): V1_DataSubscriptionTargetType[] =>
+  targetEnvironments.length
+    ? CREATABLE_SUBSCRIPTION_TARGET_TYPES.filter((targetType) =>
+        targetEnvironments.includes(targetType),
+      )
+    : [V1_DataSubscriptionTargetType.Snowflake];
 
 const LakehouseSubscriptionsCreateDialogContractRenderer = observer(
   (props: {
@@ -282,9 +309,11 @@ const LakehouseSubscriptionsCreateDialog = observer(
       contractSearchInputRef.current?.focus();
     }, [contractSearchText, filteredSelectableContracts.length]);
     const contractFieldRef = useRef<HTMLDivElement>(null);
-    const [targetType] = useState<V1_DataSubscriptionTargetType>(
-      V1_DataSubscriptionTargetType.Snowflake,
-    );
+    const targetEnvironments = apgState.lakehouseTargetEnvironments;
+    const targetTypes = getCreatableSubscriptionTargetTypes(targetEnvironments);
+    const [targetType, setTargetType] = useState<
+      V1_DataSubscriptionTargetType | undefined
+    >(targetTypes[0]);
     const [snowflakeAccountId, setSnowflakeAccountId] = useState<string>('');
     const [snowflakeRegion] = useState<V1_SnowflakeRegion>(
       V1_SnowflakeRegion.AWS_US_EAST_1,
@@ -292,11 +321,62 @@ const LakehouseSubscriptionsCreateDialog = observer(
     const [snowflakeNetwork] = useState<V1_SnowflakeNetwork>(
       V1_SnowflakeNetwork.GOLDMAN,
     );
+    const [databricksAccountId, setDatabricksAccountId] = useState<string>('');
+    const [databricksWorkspaceName, setDatabricksWorkspaceName] =
+      useState<string>('');
 
     const handleClose = (): void => {
       setSnowflakeAccountId('');
+      setDatabricksAccountId('');
+      setDatabricksWorkspaceName('');
       onClose();
     };
+
+    const trimmedSnowflakeAccountId = snowflakeAccountId.trim();
+    const trimmedDatabricksAccountId = databricksAccountId.trim();
+    const trimmedDatabricksWorkspaceName = databricksWorkspaceName.trim();
+    // `required` lets a field of only spaces through
+    const isTargetComplete =
+      (targetType === V1_DataSubscriptionTargetType.Snowflake &&
+        trimmedSnowflakeAccountId !== '') ||
+      (targetType === V1_DataSubscriptionTargetType.Databricks &&
+        trimmedDatabricksAccountId !== '' &&
+        trimmedDatabricksWorkspaceName !== '');
+
+    const buildTarget = (): V1_DataSubscriptionTarget | undefined => {
+      if (!isTargetComplete) {
+        return undefined;
+      }
+      if (targetType === V1_DataSubscriptionTargetType.Snowflake) {
+        const snowflakeTarget = new V1_SnowflakeTarget();
+        snowflakeTarget.snowflakeAccountId = trimmedSnowflakeAccountId;
+        snowflakeTarget.snowflakeRegion = snowflakeRegion;
+        snowflakeTarget.snowflakeNetwork = snowflakeNetwork;
+        return snowflakeTarget;
+      }
+      const databricksTarget = new V1_DatabricksTarget();
+      databricksTarget.accountId = trimmedDatabricksAccountId;
+      databricksTarget.workspaceName = trimmedDatabricksWorkspaceName;
+      return databricksTarget;
+    };
+
+    const databricksTargets = dataAccessState.subscriptionTargets.filter(
+      (target): target is V1_DatabricksTarget =>
+        target instanceof V1_DatabricksTarget,
+    );
+    const databricksAccountOptions = Array.from(
+      new Set(databricksTargets.map((target) => target.accountId)),
+    );
+    const databricksWorkspaceOptions = Array.from(
+      new Set(
+        databricksTargets
+          .filter(
+            (target) =>
+              !databricksAccountId || target.accountId === databricksAccountId,
+          )
+          .map((target) => target.workspaceName),
+      ),
+    );
 
     const snowflakeAccountOptions = (() => {
       const allAccounts = Array.from(
@@ -341,18 +421,13 @@ const LakehouseSubscriptionsCreateDialog = observer(
             component: 'form',
             onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
               event.preventDefault();
-              if (targetType === V1_DataSubscriptionTargetType.Snowflake) {
-                const snowflakeTarget = new V1_SnowflakeTarget();
-                snowflakeTarget.snowflakeAccountId = snowflakeAccountId;
-                snowflakeTarget.snowflakeRegion = snowflakeRegion;
-                snowflakeTarget.snowflakeNetwork = snowflakeNetwork;
-                // eslint-disable-next-line no-void
-                void onSubmit(guaranteeNonNullable(contract), snowflakeTarget);
-                handleClose();
-              } else {
-                handleClose();
-                throw new Error(`Unsupported target type: ${targetType}`);
+              const target = buildTarget();
+              if (!target) {
+                return;
               }
+              // eslint-disable-next-line no-void
+              void onSubmit(guaranteeNonNullable(contract), target);
+              handleClose();
             },
           },
         }}
@@ -435,92 +510,171 @@ const LakehouseSubscriptionsCreateDialog = observer(
               ))}
             </Select>
           </FormControl>
-          <FormControl fullWidth={true} margin="dense">
-            <InputLabel id="target-type-select-label">Target Type</InputLabel>
-            <Select
-              required={true}
-              labelId="target-type-select-label"
-              id="target-type-select"
-              value={targetType}
-              label="Target Type"
-              disabled={true}
-            >
-              {Object.values(V1_DataSubscriptionTargetType).map(
-                (_targetType) => (
+          {targetType === undefined ? (
+            <Alert severity="info">
+              Subscriptions cannot be created for an access point group deployed
+              to {targetEnvironments.join(', ')}.
+            </Alert>
+          ) : (
+            <FormControl fullWidth={true} margin="dense">
+              <InputLabel id="target-type-select-label">Target Type</InputLabel>
+              <Select
+                required={true}
+                labelId="target-type-select-label"
+                id="target-type-select"
+                value={targetType}
+                label="Target Type"
+                disabled={targetTypes.length < 2}
+                onChange={(
+                  event: SelectChangeEvent<V1_DataSubscriptionTargetType>,
+                ) =>
+                  setTargetType(
+                    event.target.value as V1_DataSubscriptionTargetType,
+                  )
+                }
+              >
+                {targetTypes.map((_targetType) => (
                   <MenuItem key={_targetType} value={_targetType}>
                     {_targetType}
                   </MenuItem>
-                ),
-              )}
-            </Select>
-          </FormControl>
-          <FormControl fullWidth={true} margin="dense">
-            <Autocomplete
-              fullWidth={true}
-              freeSolo={true}
-              options={snowflakeAccountOptions}
-              getOptionLabel={(option) => option}
-              renderInput={(params) => (
-                <TextField
-                  {...(params as TextFieldProps)}
-                  label="Snowflake Account ID"
-                  required={true}
-                  autoFocus={contract !== undefined}
+                ))}
+              </Select>
+            </FormControl>
+          )}
+          {targetType === V1_DataSubscriptionTargetType.Snowflake && (
+            <>
+              <FormControl fullWidth={true} margin="dense">
+                <Autocomplete
+                  fullWidth={true}
+                  freeSolo={true}
+                  options={snowflakeAccountOptions}
+                  getOptionLabel={(option) => option}
+                  inputValue={snowflakeAccountId}
+                  renderInput={(params) => (
+                    <TextField
+                      {...(params as TextFieldProps)}
+                      label="Snowflake Account ID"
+                      required={true}
+                      autoFocus={contract !== undefined}
+                    />
+                  )}
+                  onInputChange={(_, value) => setSnowflakeAccountId(value)}
+                  slotProps={{
+                    listbox: {
+                      className:
+                        'marketplace-lakehouse-subscriptions__subscription-creator__autocomplete__listbox',
+                    },
+                  }}
                 />
-              )}
-              onChange={(_, value) => setSnowflakeAccountId(value ?? '')}
-              slotProps={{
-                listbox: {
-                  className:
-                    'marketplace-lakehouse-subscriptions__subscription-creator__autocomplete__listbox',
-                },
-              }}
-            />
-          </FormControl>
-          <FormControl fullWidth={true} margin="dense">
-            <InputLabel id="snowflake-region-select-label">
-              Snowflake Region
-            </InputLabel>
-            <Select
-              required={true}
-              labelId="snowflake-region-select-label"
-              id="snowflake-region-select"
-              value={snowflakeRegion}
-              label="Snowflake Region"
-              disabled={true}
-            >
-              {Object.values(V1_SnowflakeRegion).map((region) => (
-                <MenuItem key={region} value={region}>
-                  {region}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <FormControl fullWidth={true} margin="dense">
-            <InputLabel id="snowflake-network-select-label">
-              Snowflake Network
-            </InputLabel>
-            <Select
-              required={true}
-              labelId="snowflake-network-select-label"
-              id="snowflake-network-select"
-              value={snowflakeNetwork}
-              label="Snowflake Network"
-              disabled={true}
-            >
-              {Object.values(V1_SnowflakeNetwork).map((_snowflakeNetwork) => (
-                <MenuItem key={_snowflakeNetwork} value={_snowflakeNetwork}>
-                  {_snowflakeNetwork}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              </FormControl>
+              <FormControl fullWidth={true} margin="dense">
+                <InputLabel id="snowflake-region-select-label">
+                  Snowflake Region
+                </InputLabel>
+                <Select
+                  required={true}
+                  labelId="snowflake-region-select-label"
+                  id="snowflake-region-select"
+                  value={snowflakeRegion}
+                  label="Snowflake Region"
+                  disabled={true}
+                >
+                  {Object.values(V1_SnowflakeRegion).map((region) => (
+                    <MenuItem key={region} value={region}>
+                      {region}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <FormControl fullWidth={true} margin="dense">
+                <InputLabel id="snowflake-network-select-label">
+                  Snowflake Network
+                </InputLabel>
+                <Select
+                  required={true}
+                  labelId="snowflake-network-select-label"
+                  id="snowflake-network-select"
+                  value={snowflakeNetwork}
+                  label="Snowflake Network"
+                  disabled={true}
+                >
+                  {Object.values(V1_SnowflakeNetwork).map(
+                    (_snowflakeNetwork) => (
+                      <MenuItem
+                        key={_snowflakeNetwork}
+                        value={_snowflakeNetwork}
+                      >
+                        {_snowflakeNetwork}
+                      </MenuItem>
+                    ),
+                  )}
+                </Select>
+              </FormControl>
+            </>
+          )}
+          {targetType === V1_DataSubscriptionTargetType.Databricks && (
+            <>
+              <FormControl fullWidth={true} margin="dense">
+                <Autocomplete
+                  fullWidth={true}
+                  freeSolo={true}
+                  options={databricksAccountOptions}
+                  getOptionLabel={(option) => option}
+                  inputValue={databricksAccountId}
+                  renderInput={(params) => (
+                    <TextField
+                      {...(params as TextFieldProps)}
+                      label="Databricks Account ID"
+                      required={true}
+                      autoFocus={contract !== undefined}
+                    />
+                  )}
+                  onInputChange={(_, value) => setDatabricksAccountId(value)}
+                  slotProps={{
+                    listbox: {
+                      className:
+                        'marketplace-lakehouse-subscriptions__subscription-creator__autocomplete__listbox',
+                    },
+                  }}
+                />
+              </FormControl>
+              <FormControl fullWidth={true} margin="dense">
+                <Autocomplete
+                  fullWidth={true}
+                  freeSolo={true}
+                  options={databricksWorkspaceOptions}
+                  getOptionLabel={(option) => option}
+                  inputValue={databricksWorkspaceName}
+                  renderInput={(params) => (
+                    <TextField
+                      {...(params as TextFieldProps)}
+                      label="Databricks Workspace Name"
+                      required={true}
+                    />
+                  )}
+                  onInputChange={(_, value) =>
+                    setDatabricksWorkspaceName(value)
+                  }
+                  slotProps={{
+                    listbox: {
+                      className:
+                        'marketplace-lakehouse-subscriptions__subscription-creator__autocomplete__listbox',
+                    },
+                  }}
+                />
+              </FormControl>
+            </>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose} variant="outlined">
             Cancel
           </Button>
-          <Button type="submit" variant="contained">
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={!isTargetComplete}
+          >
             Create Subscription
           </Button>
         </DialogActions>
@@ -589,43 +743,19 @@ export const DataProductSubscriptionViewer = observer(
           resizable: true,
           headerName: 'Target Type',
           valueGetter: (p) =>
-            p.data?.target instanceof V1_SnowflakeTarget
-              ? 'Snowflake'
-              : 'Unknown',
+            getDataSubscriptionTargetTypeLabel(p.data?.target),
           flex: 1,
         },
         {
           minWidth: 50,
           sortable: true,
           resizable: true,
-          headerName: 'Snowflake Account ID',
-          valueGetter: (p) =>
-            p.data?.target instanceof V1_SnowflakeTarget
-              ? p.data.target.snowflakeAccountId
-              : 'Unknown',
-          flex: 1,
-        },
-        {
-          minWidth: 50,
-          sortable: true,
-          resizable: true,
-          headerName: 'Snowflake Region',
-          valueGetter: (p) =>
-            p.data?.target instanceof V1_SnowflakeTarget
-              ? p.data.target.snowflakeRegion
-              : 'Unknown',
-          flex: 1,
-        },
-        {
-          minWidth: 50,
-          sortable: true,
-          resizable: true,
-          headerName: 'Snowflake Network',
-          valueGetter: (p) =>
-            p.data?.target instanceof V1_SnowflakeTarget
-              ? p.data.target.snowflakeNetwork
-              : 'Unknown',
-          flex: 1,
+          headerName: 'Target',
+          headerTooltip: DATA_SUBSCRIPTION_TARGET_HEADER_TOOLTIP,
+          valueGetter: (p) => getDataSubscriptionTargetLabel(p.data?.target),
+          tooltipValueGetter: (p) =>
+            getDataSubscriptionTargetTooltip(p.data?.target),
+          flex: 2,
         },
         {
           minWidth: 50,
@@ -774,6 +904,7 @@ export const DataProductSubscriptionViewer = observer(
                     }}
                     suppressFieldDotNotation={true}
                     suppressContextMenu={false}
+                    tooltipShowDelay={500}
                     rowHeight={45}
                     columnDefs={colDefs}
                   />

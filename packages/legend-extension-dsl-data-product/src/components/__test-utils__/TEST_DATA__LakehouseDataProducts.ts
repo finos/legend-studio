@@ -197,7 +197,7 @@ export const mockSDLCDataProductDatabricksAP: V1_DataProduct = deserialize(
 
 // Its access point group declares the targets, as Studio writes them: the
 // access points then carry none of their own, unless written by hand
-const buildMockSDLCDataProductWithGroupTargets = (
+export const buildMockSDLCDataProductWithGroupTargets = (
   targets: string[],
   accessPointTargetEnvironment?: string,
 ): V1_DataProduct =>
