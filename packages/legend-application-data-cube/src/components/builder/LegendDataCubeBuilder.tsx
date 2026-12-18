@@ -237,6 +237,18 @@ function generateMenuItems(store: LegendDataCubeBuilderStore) {
                 },
                 disabled: !isLakehouseSource,
               },
+              {
+                label: DataCubeTitleBarMenuItems.EDIT_SOURCE_PARAMETERS,
+                action: () => {
+                  store.parametersEditorDisplay.open();
+                  logMenuItem(DataCubeTitleBarMenuItems.EDIT_SOURCE_PARAMETERS);
+                },
+                disabled: !(
+                  builder.source instanceof LakehouseConsumerDataCubeSource &&
+                  builder.source.parameterValues.length > 0 &&
+                  builder.source.isDirectAccessorQuery
+                ),
+              },
             ]
           : []),
         ...(persistentDataCube

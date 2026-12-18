@@ -17,7 +17,10 @@
 import { DataCubeSource } from '@finos/legend-data-cube';
 import {
   V1_DataProductOriginType,
+  type V1_Enumeration,
   type V1_PureModelContextData,
+  type V1_ValueSpecification,
+  type V1_Variable,
 } from '@finos/legend-graph';
 import { VersionedProjectData } from '@finos/legend-server-depot';
 import {
@@ -47,6 +50,23 @@ export class LakehouseConsumerDataCubeSource extends DataCubeSource {
   userEnvironment!: string;
   paths!: string[];
   deploymentId?: number | undefined;
+  parameterValues: {
+    variable: V1_Variable;
+    valueSpec: V1_ValueSpecification;
+  }[] = [];
+  /**
+   * Resolved `V1_Enumeration` definitions behind any enum-typed entries in
+   * `parameterValues`, keyed by parameter name. See
+   * `fetchLambdaParameterEnumerations`.
+   */
+  parameterEnumerations: { [varName: string]: V1_Enumeration } = {};
+  /**
+   * True iff `query` is a direct/bare access point accessor call (as opposed
+   * to e.g. a hand-edited query like `accessor(...)->filter(...)`). Used to
+   * gate "Edit Parameters": rebuilding the query from parameter values alone
+   * would silently discard anything else in a non-direct query.
+   */
+  isDirectAccessorQuery = false;
 
   override getTelemetryData(dataProductDetails?: PlainObject): PlainObject {
     return {

@@ -16,18 +16,20 @@
 
 import {
   type Enumeration,
-  type LightQuery,
   type PureProtocolProcessorPlugin,
   type V1_PureModelContextData,
   type V1_Variable,
   CORE_PURE_PATH,
   PRIMITIVE_TYPE,
+  V1_CORE_SYSTEM_MODELS,
   V1_deserializePackageableElement,
+  V1_deserializePureModelContextData,
   V1_Enumeration,
   V1_PackageableType,
 } from '@finos/legend-graph';
 import {
   type DepotServerClient,
+  type VersionedProjectData,
   ProjectVersionEntities,
   StoredEntity,
 } from '@finos/legend-server-depot';
@@ -35,9 +37,11 @@ import {
   type PlainObject,
   assertErrorThrown,
   guaranteeType,
+  isNonNullable,
   NetworkClientError,
 } from '@finos/legend-shared';
 import { DATA_CUBE_PRECISE_PRIMITIVE_TYPES } from '@finos/legend-data-cube';
+import type { ProjectGAVCoordinates } from '@finos/legend-storage';
 
 export const isVariableEnumerationType = (variable: V1_Variable) =>
   variable.genericType?.rawType instanceof V1_PackageableType &&
@@ -48,18 +52,17 @@ export const isVariableEnumerationType = (variable: V1_Variable) =>
 
 export const fetchV1Enumeration = async (
   enumerationPath: string,
-  query: LightQuery,
+  coordinates: ProjectGAVCoordinates,
   systemModel: V1_PureModelContextData,
   depotServerClient: DepotServerClient,
   plugins: PureProtocolProcessorPlugin[],
 ): Promise<V1_Enumeration> => {
   // First, check if the enumeration exists in the system model
-  const systemEnumeration = systemModel.elements.find(
-    (element) =>
-      element.path === enumerationPath && element instanceof V1_Enumeration,
-  );
+  const systemEnumeration = systemModel.elements
+    .filter((element) => element instanceof V1_Enumeration)
+    .find((element) => element.path === enumerationPath);
   if (systemEnumeration) {
-    return systemEnumeration as V1_Enumeration;
+    return systemEnumeration;
   }
 
   // If not in the system model, fetch the enumeration from the depot server
@@ -68,9 +71,9 @@ export const fetchV1Enumeration = async (
   try {
     const enumerationElement = (
       await depotServerClient.getVersionEntity(
-        query.groupId,
-        query.artifactId,
-        query.versionId,
+        coordinates.groupId,
+        coordinates.artifactId,
+        coordinates.versionId,
         enumerationPath,
       )
     ).content as PlainObject<Enumeration>;
@@ -84,9 +87,9 @@ export const fetchV1Enumeration = async (
     if (error instanceof NetworkClientError && error.response.status === 404) {
       const projectEntitiesResponse =
         await depotServerClient.getDependencyEntities(
-          query.groupId,
-          query.artifactId,
-          query.versionId,
+          coordinates.groupId,
+          coordinates.artifactId,
+          coordinates.versionId,
           true,
           false,
           CORE_PURE_PATH.ENUMERATION,
@@ -120,4 +123,73 @@ export const fetchV1Enumeration = async (
       throw error;
     }
   }
+};
+
+/**
+ * Resolve the `V1_Enumeration` definitions behind any enum-typed parameters
+ * declared on a Lakehouse access point's lambda, the same way
+ * `LegendQueryDataCubeSourceBuilderState.populateEnumerations` does for
+ * Legend Query parameters -- so `V1_BasicValueSpecificationEditor` can
+ * render them instead of "Unsupported V1 type".
+ *
+ * An SDLC-deployed data product's enumeration lives in its project (or a
+ * dependency), fetched via the depot the same way `fetchV1Enumeration`
+ * already does for Legend Query. An ad-hoc data product has no depot
+ * coordinates at all -- its enumeration, if not a system type, must already
+ * be inlined in its own grammar, so `localModel` is searched directly
+ * instead. Resolution failures are reported but never thrown: a parameter
+ * whose enumeration can't be found simply keeps rendering as unsupported,
+ * rather than blocking DataCube creation/loading entirely.
+ */
+export const fetchLambdaParameterEnumerations = async (
+  parameters: V1_Variable[],
+  options: {
+    sdlcCoordinates: VersionedProjectData | undefined;
+    localModel: V1_PureModelContextData | undefined;
+    depotServerClient: DepotServerClient;
+    plugins: PureProtocolProcessorPlugin[];
+    onResolutionFailure: (enumerationPath: string, error: Error) => void;
+  },
+): Promise<{ [varName: string]: V1_Enumeration }> => {
+  const systemModel = V1_deserializePureModelContextData(V1_CORE_SYSTEM_MODELS);
+  const entries = await Promise.all(
+    parameters.filter(isVariableEnumerationType).map(async (variable) => {
+      const enumerationPath = guaranteeType(
+        variable.genericType?.rawType,
+        V1_PackageableType,
+      ).fullPath;
+      try {
+        let enumeration: V1_Enumeration | undefined;
+        if (options.sdlcCoordinates) {
+          enumeration = await fetchV1Enumeration(
+            enumerationPath,
+            options.sdlcCoordinates,
+            systemModel,
+            options.depotServerClient,
+            options.plugins,
+          );
+        } else {
+          enumeration =
+            systemModel.elements
+              .filter((element) => element instanceof V1_Enumeration)
+              .find((element) => element.path === enumerationPath) ??
+            options.localModel?.elements
+              .filter((element) => element instanceof V1_Enumeration)
+              .find((element) => element.path === enumerationPath);
+        }
+        return enumeration
+          ? ([variable.name, enumeration] as const)
+          : undefined;
+      } catch (error) {
+        assertErrorThrown(error);
+        options.onResolutionFailure(enumerationPath, error);
+        return undefined;
+      }
+    }),
+  );
+  const result: { [varName: string]: V1_Enumeration } = {};
+  entries.filter(isNonNullable).forEach(([name, enumeration]) => {
+    result[name] = enumeration;
+  });
+  return result;
 };

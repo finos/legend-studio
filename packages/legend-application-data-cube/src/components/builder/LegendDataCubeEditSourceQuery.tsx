@@ -70,7 +70,10 @@ export const LegendDataCubeEditSourceQuery = observer(() => {
             loading={store.queryEditorState.isInProgress}
             onClick={() => {
               store
-                .updateBuilderWithNewSpecification(state)
+                .updateBuilderWithNewSpecification({
+                  code: state.code,
+                  queryChanged: state.isQueryChanged,
+                })
                 .catch((error) =>
                   store.alertService.alertUnhandledError(error),
                 );

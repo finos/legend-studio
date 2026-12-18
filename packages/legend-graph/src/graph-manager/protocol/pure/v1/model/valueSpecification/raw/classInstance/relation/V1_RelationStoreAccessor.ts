@@ -15,6 +15,7 @@
  */
 
 import { V1_ClassInstanceType } from '../../../../../transformation/pureProtocol/serializationHelpers/V1_ValueSpecificationSerializer.js';
+import type { V1_ValueSpecification } from '../../../V1_ValueSpecification.js';
 
 export abstract class V1_Accessor {
   path: string[] = [];
@@ -31,7 +32,7 @@ export class V1_RelationStoreAccessor extends V1_Accessor {
 }
 
 export class V1_DataProductAccessor extends V1_Accessor {
-  parameters: string[] = [];
+  parameters: V1_ValueSpecification[] = [];
   get INSTANCE_TYPE(): V1_ClassInstanceType {
     return V1_ClassInstanceType.DATA_PRODUCT_ACCESSOR;
   }

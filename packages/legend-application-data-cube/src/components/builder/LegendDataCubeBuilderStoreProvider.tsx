@@ -43,6 +43,12 @@ const LegendDataCubeBuilderStoreProvider = (props: {
       <LegendDataCubeBlockingWindow windowState={store.codeEditorDisplay} />
       <LegendDataCubeSourceLoaderBlockingWindow />
       <LegendDataCubeBlockingWindow windowState={store.queryEditorDisplay} />
+      <LegendDataCubeBlockingWindow
+        windowState={store.parametersEditorDisplay}
+      />
+      <LegendDataCubeBlockingWindow
+        windowState={store.lakehouseConsumerParametersPromptDisplay}
+      />
     </LegendDataCubeBuilderStoreContext.Provider>
   );
 };

@@ -35,7 +35,10 @@ import {
   PersistentDataCube,
   type LightPersistentDataCube,
   type V1_EngineServerClient,
+  type V1_Enumeration,
   type V1_PureGraphManager,
+  type V1_ValueSpecification,
+  type V1_Variable,
 } from '@finos/legend-graph';
 import {
   ActionState,
@@ -48,7 +51,10 @@ import {
   UnsupportedOperationError,
   uuid,
 } from '@finos/legend-shared';
-import type { LegendDataCubeDataCubeEngine } from '../LegendDataCubeDataCubeEngine.js';
+import {
+  BuilderSpecificationUpdateResult,
+  type LegendDataCubeDataCubeEngine,
+} from '../LegendDataCubeDataCubeEngine.js';
 import { LegendDataCubeSaver } from '../../components/builder/LegendDataCubeSaver.js';
 import {
   generateBuilderRoute,
@@ -82,7 +88,9 @@ import type {
 } from '@finos/legend-server-lakehouse';
 import type { MarketplaceServerClient } from '@finos/legend-server-marketplace';
 import { LegendDataCubeEditSourceQuery } from '../../components/builder/LegendDataCubeEditSourceQuery.js';
-import type { LegendDataCubeCodeEditorState } from './LegendDataCubeCodeEditorState.js';
+import { LegendDataCubeEditSourceParameters } from '../../components/builder/LegendDataCubeEditSourceParameters.js';
+import { LegendDataCubeLakehouseConsumerParametersPrompt } from '../../components/builder/LegendDataCubeLakehouseConsumerParametersPrompt.js';
+import { LambdaParameterValuesState } from './source/DataCubeLambdaParameterValuesState.js';
 import {
   LakehouseConsumerDataCubeSource,
   RawLakehouseConsumerDataCubeSource,
@@ -175,6 +183,20 @@ export class LegendDataCubeBuilderStore {
   readonly queryEditorState = ActionState.create();
   readonly queryEditorDisplay: LegendDataCubeBlockingWindowState;
 
+  readonly parametersEditorDisplay: LegendDataCubeBlockingWindowState;
+
+  readonly lakehouseConsumerParametersPromptDisplay: LegendDataCubeBlockingWindowState;
+  lakehouseConsumerParametersPromptState:
+    | LambdaParameterValuesState
+    | undefined;
+  private _resolveLakehouseConsumerParametersPrompt:
+    | ((
+        value:
+          | { variable: V1_Variable; valueSpec: V1_ValueSpecification }[]
+          | undefined,
+      ) => void)
+    | undefined;
+
   readonly deleteState = ActionState.create();
   dataCubeToDelete?: LightPersistentDataCube | PersistentDataCube | undefined;
   readonly deleteConfirmationDisplay: LegendDataCubeBlockingWindowState;
@@ -204,6 +226,10 @@ export class LegendDataCubeBuilderStore {
 
       dataCubeToDelete: observable,
       setDataCubeToDelete: action,
+
+      lakehouseConsumerParametersPromptState: observable,
+      promptForLakehouseConsumerParameters: action,
+      resolveLakehouseConsumerParametersPrompt: action,
     });
 
     this.application = baseStore.application;
@@ -275,6 +301,27 @@ export class LegendDataCubeBuilderStore {
         height: 400,
       },
     );
+    this.parametersEditorDisplay = new LegendDataCubeBlockingWindowState(
+      'Edit Parameters',
+      () => <LegendDataCubeEditSourceParameters />,
+      {
+        ...DEFAULT_ALERT_WINDOW_CONFIG,
+        height: 400,
+      },
+    );
+    this.lakehouseConsumerParametersPromptDisplay =
+      new LegendDataCubeBlockingWindowState(
+        'Parameters',
+        () => <LegendDataCubeLakehouseConsumerParametersPrompt />,
+        {
+          ...DEFAULT_ALERT_WINDOW_CONFIG,
+          height: 400,
+        },
+        // Closing via the title-bar X, backdrop click, or Esc must still
+        // resolve the pending promise (as a cancellation), or the caller
+        // (DataCube creation) hangs forever waiting on it.
+        () => this.resolveLakehouseConsumerParametersPrompt(undefined),
+      );
     this.deleteConfirmationDisplay = new LegendDataCubeBlockingWindowState(
       'Delete DataCube',
       () => <LegendDataCubeDeleteConfirmation />,
@@ -299,6 +346,49 @@ export class LegendDataCubeBuilderStore {
 
   setSourceLoader(val: LegendDataCubeSourceLoaderState | undefined) {
     this.sourceLoader = val;
+  }
+
+  /**
+   * Show the parameter prompt and wait for the user to confirm (or cancel).
+   * Used to block a DataCube from loading a parameterized Lakehouse access
+   * point with meaningless default values before the user has had a chance
+   * to see or change them (e.g. when opened straight from Marketplace,
+   * which never collects parameter values itself).
+   */
+  async promptForLakehouseConsumerParameters(
+    parameterValues: {
+      variable: V1_Variable;
+      valueSpec: V1_ValueSpecification;
+    }[],
+    enumerations?: { [varName: string]: V1_Enumeration },
+  ): Promise<
+    { variable: V1_Variable; valueSpec: V1_ValueSpecification }[] | undefined
+  > {
+    // A prior call's promise would otherwise never resolve once its resolver
+    // is overwritten below -- treat it as implicitly cancelled first.
+    this._resolveLakehouseConsumerParametersPrompt?.(undefined);
+    const state = new LambdaParameterValuesState();
+    state.seed(
+      parameterValues,
+      this.application.pluginManager.getPureProtocolProcessorPlugins(),
+      enumerations,
+    );
+    this.lakehouseConsumerParametersPromptState = state;
+    this.lakehouseConsumerParametersPromptDisplay.open();
+    return new Promise((resolve) => {
+      this._resolveLakehouseConsumerParametersPrompt = resolve;
+    });
+  }
+
+  resolveLakehouseConsumerParametersPrompt(
+    result:
+      | { variable: V1_Variable; valueSpec: V1_ValueSpecification }[]
+      | undefined,
+  ): void {
+    this.lakehouseConsumerParametersPromptDisplay.close();
+    this.lakehouseConsumerParametersPromptState = undefined;
+    this._resolveLakehouseConsumerParametersPrompt?.(result);
+    this._resolveLakehouseConsumerParametersPrompt = undefined;
   }
 
   private updateWindowTitle(persistentDataCube: PersistentDataCube) {
@@ -729,12 +819,14 @@ export class LegendDataCubeBuilderStore {
   ) {
     this.dataCubeToDelete = val;
   }
-  async updateBuilderWithNewSpecification(
-    state: LegendDataCubeCodeEditorState,
-  ): Promise<void> {
+  async updateBuilderWithNewSpecification(params: {
+    code: string;
+    queryChanged: boolean;
+  }): Promise<BuilderSpecificationUpdateResult> {
     if (this.queryEditorState.isInProgress) {
-      return;
+      return BuilderSpecificationUpdateResult.SKIPPED;
     }
+    const { code, queryChanged } = params;
     const builder = this.builder;
 
     this.queryEditorState.inProgress();
@@ -760,7 +852,7 @@ export class LegendDataCubeBuilderStore {
           RawLakehouseConsumerDataCubeSource.serialization.fromJson(
             builder.initialSpecification.source,
           );
-        rawSource.query = state.code;
+        rawSource.query = code;
         serializedRawSource =
           RawLakehouseConsumerDataCubeSource.serialization.toJson(rawSource);
       } else {
@@ -768,7 +860,7 @@ export class LegendDataCubeBuilderStore {
           RawLakehouseProducerDataCubeSource.serialization.fromJson(
             builder.initialSpecification.source,
           );
-        rawSource.query = state.code;
+        rawSource.query = code;
         serializedRawSource =
           RawLakehouseProducerDataCubeSource.serialization.toJson(rawSource);
       }
@@ -791,7 +883,6 @@ export class LegendDataCubeBuilderStore {
       );
       this.queryEditorDisplay.close();
       this.queryEditorState.pass();
-      const queryChanged = state.isQueryChanged;
       const timings = this.engine.finalizeTimingRecord(stopWatch);
       this.engine.sendDeferredTelemetry(
         LEGEND_DATACUBE_APP_EVENT.UPDATE_SOURCE_QUERY__SUCCESS,
@@ -799,6 +890,7 @@ export class LegendDataCubeBuilderStore {
           .getEnrichedDataFromSource(processedSource)
           .then((data) => ({ ...data, queryChanged, timings })),
       );
+      return BuilderSpecificationUpdateResult.APPLIED;
     } catch (error) {
       assertErrorThrown(error);
       const message = `DataCube reload Failure: ${error.message}`;
@@ -810,11 +902,12 @@ export class LegendDataCubeBuilderStore {
       this.engine.sendTelemetry(
         LEGEND_DATACUBE_APP_EVENT.UPDATE_SOURCE_QUERY__FAILURE,
         {
-          queryChanged: state.isQueryChanged,
+          queryChanged,
           timings: this.engine.finalizeTimingRecord(stopWatch),
           error: message,
         },
       );
+      return BuilderSpecificationUpdateResult.FAILED;
     } finally {
       this.taskService.endTask(task);
     }

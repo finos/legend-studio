@@ -819,13 +819,18 @@ const deserializeIngestAccessor = (
   return accessor;
 };
 
-const dataProductAccessorModelSchema = createModelSchema(
-  V1_DataProductAccessor,
-  {
+const dataProductAccessorModelSchema = (
+  plugins: PureProtocolProcessorPlugin[],
+): ModelSchema<V1_DataProductAccessor> =>
+  createModelSchema(V1_DataProductAccessor, {
     path: list(primitive()),
-    parameters: list(primitive()),
-  },
-);
+    parameters: list(
+      custom(
+        (val) => V1_serializeValueSpecification(val, plugins),
+        (val) => V1_deserializeValueSpecification(val, plugins),
+      ),
+    ),
+  });
 
 const sqlAccessorModelSchema = createModelSchema(V1_SQLAccessor, {
   sql: primitive(),
@@ -920,7 +925,7 @@ export function V1_deserializeClassInstanceValue(
     case V1_ClassInstanceType.INGEST_ACCESSOR:
       return deserializeIngestAccessor(json);
     case V1_ClassInstanceType.DATA_PRODUCT_ACCESSOR:
-      return deserialize(dataProductAccessorModelSchema, json);
+      return deserialize(dataProductAccessorModelSchema(plugins), json);
     case V1_ClassInstanceType.SQL_ACCESSOR:
       return deserialize(sqlAccessorModelSchema, json);
     default: {
@@ -978,7 +983,7 @@ export function V1_serializeClassInstanceValue(
   } else if (protocol instanceof V1_RelationStoreAccessor) {
     return serialize(relationStoreAccessorModelSchema, protocol);
   } else if (protocol instanceof V1_DataProductAccessor) {
-    return serialize(dataProductAccessorModelSchema, protocol);
+    return serialize(dataProductAccessorModelSchema(plugins), protocol);
   } else if (protocol instanceof V1_SQLAccessor) {
     return serialize(sqlAccessorModelSchema, protocol);
   } else if (protocol instanceof V1_IngestDefinitionAccessor) {

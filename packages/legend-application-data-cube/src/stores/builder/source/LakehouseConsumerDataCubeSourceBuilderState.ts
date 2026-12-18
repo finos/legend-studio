@@ -32,6 +32,7 @@ import {
   assertErrorThrown,
   guaranteeNonNullable,
   guaranteeType,
+  LogEvent,
   type GeneratorFn,
   type PlainObject,
 } from '@finos/legend-shared';
@@ -48,9 +49,14 @@ import {
   V1_SdlcDeploymentDataProductOrigin,
   type V1_EntitlementsDataProductLite,
   type V1_EntitlementsDataProductLiteResponse,
+  type V1_PureModelContextData,
+  type V1_RawLambda,
+  type V1_ValueSpecification,
+  type V1_Variable,
   V1_EntitlementsLakehouseEnvironmentType,
   V1_DataProductOriginType,
   V1_AdHocDeploymentDataProductOrigin,
+  V1_LakehouseAccessPoint,
   V1_LegendSDLC,
   V1_serializePureModelContext,
   V1_PureModelContextPointer,
@@ -67,6 +73,7 @@ import {
   V1_entitlementsDataProductDetailsResponseToDataProductDetails,
   V1_entitlementsDataProductLiteResponseToDataProductLite,
 } from '@finos/legend-graph';
+import { APPLICATION_EVENT } from '@finos/legend-application';
 import {
   LAKEHOUSE_CONSUMER_DATA_CUBE_SOURCE_TYPE,
   RawLakehouseAdhocOrigin,
@@ -83,6 +90,11 @@ import {
   type DataProductSearchResult,
   type MarketplaceServerClient,
 } from '@finos/legend-server-marketplace';
+import {
+  getLambdaParameters,
+  LambdaParameterValuesState,
+} from './DataCubeLambdaParameterValuesState.js';
+import { fetchLambdaParameterEnumerations } from './LegendQueryDataCubeSourceBuilderStateHelper.js';
 
 const DATA_PRODUCT_SEARCH_PAGE_SIZE = 100;
 
@@ -96,6 +108,8 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
   searchResults: DataProductSearchResult[] = [];
   isSearchCutShort = false;
   accessPoints: Map<string, string | undefined> = new Map();
+  accessPointFuncs: Map<string, V1_RawLambda | undefined> = new Map();
+  readonly parametersState = new LambdaParameterValuesState();
   dpCoordinates: VersionedProjectData | undefined;
   origin: string | undefined;
   fullGraphGrammar: string | undefined;
@@ -112,10 +126,13 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
     | MarketplaceServerClient
     | undefined;
   private _searchAbortController: AbortController | undefined;
+  private _regenerateQueryRequestId = 0;
+  private _adHocModel: V1_PureModelContextData | undefined;
   readonly dataProductLoadingState = ActionState.create();
   readonly searchState = ActionState.create();
   readonly ingestEnvLoadingState = ActionState.create();
   readonly queryInitializationState = ActionState.create();
+  readonly queryRegenerationState = ActionState.create();
 
   constructor(
     application: LegendDataCubeApplicationStore,
@@ -139,6 +156,7 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
       selectedDataProduct: observable,
       envMode: observable,
       accessPoints: observable,
+      accessPointFuncs: observable,
       filteredDataProducts: computed,
       selectedAccessPoint: observable,
       showQueryEditor: observable,
@@ -150,6 +168,7 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
       setDataProducts: action,
       setSelectedDataProduct: action,
       setAccessPoints: action,
+      setAccessPointFuncs: action,
       setSelectedAccessPoint: action,
       resetDataProduct: action,
     });
@@ -197,6 +216,10 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
 
   setAccessPoints(accessPoints: Map<string, string | undefined>) {
     this.accessPoints = accessPoints;
+  }
+
+  setAccessPointFuncs(accessPointFuncs: Map<string, V1_RawLambda | undefined>) {
+    this.accessPointFuncs = accessPointFuncs;
   }
 
   setSelectedAccessPoint(accessPoint: [string, string] | undefined) {
@@ -399,9 +422,11 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
 
         this.codeEditorState.setModel(model);
 
+        const adHocModel = V1_deserializePureModelContextData(model);
+        this._adHocModel = adHocModel;
         v1DataProduct = guaranteeNonNullable(
-          V1_deserializePureModelContextData(model)
-            .elements.filter((ele) => ele instanceof V1_DataProduct)
+          adHocModel.elements
+            .filter((ele) => ele instanceof V1_DataProduct)
             .map((ele) => ele)
             .at(0),
         );
@@ -409,13 +434,21 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
       this.deploymentId = selectedDp.deploymentId;
 
       const accessPointMap = new Map<string, string | undefined>();
+      const accessPointFuncMap = new Map<string, V1_RawLambda | undefined>();
       guaranteeNonNullable(v1DataProduct).accessPointGroups.forEach((apg) => {
         apg.accessPoints.forEach((accessPoint) => {
           accessPointMap.set(accessPoint.id, accessPoint.title);
+          accessPointFuncMap.set(
+            accessPoint.id,
+            accessPoint instanceof V1_LakehouseAccessPoint
+              ? accessPoint.func
+              : undefined,
+          );
         });
       });
 
       this.setAccessPoints(accessPointMap);
+      this.setAccessPointFuncs(accessPointFuncMap);
     } catch (error) {
       assertErrorThrown(error);
       this._application.notificationService.notifyError(
@@ -427,24 +460,106 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
   async initializeQuery() {
     this.queryInitializationState.inProgress();
     try {
+      const selectedAccessPointId = guaranteeNonNullable(
+        this.selectedAccessPoint,
+      )[0];
+      const parameters = getLambdaParameters(
+        this.accessPointFuncs.get(selectedAccessPointId),
+        this._application.pluginManager.getPureProtocolProcessorPlugins(),
+      );
+      this.parametersState.initialize(parameters);
+      await this.regenerateQuery();
+      this.queryInitializationState.complete();
+      // eslint-disable-next-line no-void
+      void this.populateParameterEnumerations(parameters);
+    } catch (error) {
+      assertErrorThrown(error);
+      this.queryInitializationState.fail();
+      this.setSelectedAccessPoint(undefined);
+      this.parametersState.reset();
+      this.codeEditorState.initialize('');
+      throw error;
+    }
+  }
+
+  private async populateParameterEnumerations(
+    parameters: V1_Variable[],
+  ): Promise<void> {
+    const enumerations = await fetchLambdaParameterEnumerations(parameters, {
+      sdlcCoordinates: this.dpCoordinates,
+      localModel: this._adHocModel,
+      depotServerClient: this._depotServerClient,
+      plugins:
+        this._application.pluginManager.getPureProtocolProcessorPlugins(),
+      onResolutionFailure: (enumerationPath, error) => {
+        this._application.logService.warn(
+          LogEvent.create(APPLICATION_EVENT.GENERIC_FAILURE),
+          `Can't resolve enumeration '${enumerationPath}' for access point parameter: ${error.message}`,
+        );
+      },
+    });
+    this.parametersState.setEnumerations(enumerations);
+  }
+
+  /**
+   * Rebuild the access point accessor query from the current parameter
+   * values. Called on initial selection and whenever the user edits a
+   * parameter value, so the query code editor always reflects what will
+   * actually be executed.
+   */
+  async regenerateQuery(): Promise<void> {
+    const requestId = ++this._regenerateQueryRequestId;
+    this.queryRegenerationState.inProgress();
+    try {
+      const selectedAccessPointId = guaranteeNonNullable(
+        this.selectedAccessPoint,
+      )[0];
       const query = new V1_ClassInstance();
       query.type = V1_ClassInstanceType.DATA_PRODUCT_ACCESSOR;
       const dataProductAccessor = new V1_DataProductAccessor();
       dataProductAccessor.path = [
         guaranteeNonNullable(this.selectedDataProduct?.fullPath),
-        guaranteeNonNullable(this.selectedAccessPoint)[0],
+        selectedAccessPointId,
       ];
-      dataProductAccessor.parameters = [];
-      query.value = dataProductAccessor;
-      this.codeEditorState.initialize(
-        await this._engine.getValueSpecificationCode(query),
+      dataProductAccessor.parameters = this.parametersState.parameters.map(
+        (variable) =>
+          guaranteeNonNullable(
+            this.parametersState.parameterValues[variable.name],
+          ).valueSpec,
       );
-      this.queryInitializationState.complete();
+      query.value = dataProductAccessor;
+      const code = await this._engine.getValueSpecificationCode(query);
+      if (requestId !== this._regenerateQueryRequestId) {
+        return;
+      }
+      this.codeEditorState.initialize(code);
+      this.queryRegenerationState.complete();
     } catch (error) {
-      assertErrorThrown(error);
-      this.queryInitializationState.fail();
+      if (requestId === this._regenerateQueryRequestId) {
+        this.queryRegenerationState.fail();
+      }
       throw error;
     }
+  }
+
+  setParameterValue(name: string, value: V1_ValueSpecification) {
+    this.parametersState.setParameterValue(name, value);
+    // If the user has hand-edited the query text directly, regenerating it
+    // now would silently discard that edit. Leave the displayed query as-is;
+    // it still reflects the new value next time it's regenerated wholesale
+    // (e.g. by reselecting the access point).
+    if (this.codeEditorState.isQueryChanged) {
+      this._application.notificationService.notifyWarning(
+        `Query has been manually edited and will not be regenerated from the new parameter value.`,
+      );
+      return;
+    }
+    this.regenerateQuery().catch((error) => {
+      assertErrorThrown(error);
+      this._application.notificationService.notifyError(
+        `Unable to update query with new parameter value: ${error.message}`,
+      );
+    });
   }
 
   reset() {
@@ -461,8 +576,11 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
   resetEnvironment() {
     this.setWarehouse(undefined);
     this.setAccessPoints(new Map());
+    this.setAccessPointFuncs(new Map());
     this.setSelectedAccessPoint(undefined);
+    this.parametersState.reset();
     this.dpCoordinates = undefined;
+    this._adHocModel = undefined;
   }
 
   override get label(): LegendDataCubeSourceBuilderType {
@@ -479,7 +597,9 @@ export class LakehouseConsumerDataCubeSourceBuilderState extends LegendDataCubeS
       Boolean(this.selectedAccessPoint) &&
       Boolean(this.selectedDataProduct) &&
       Boolean(this.envMode) &&
-      !this.codeEditorState.hasErrors
+      !this.codeEditorState.hasErrors &&
+      !this.parametersState.hasInvalidParameters &&
+      !this.queryRegenerationState.isInProgress
     );
   }
 
