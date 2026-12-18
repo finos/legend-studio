@@ -92,6 +92,9 @@ import {
   V1_RelationType,
   V1_getMilestoningColumnsForWriteMode,
   extractElementNameFromPath,
+  V1_DataProduct,
+  V1_LakehouseAccessPoint,
+  V1_dataProductModelSchema,
 } from '@finos/legend-graph';
 import {
   _elementPtr,
@@ -189,6 +192,7 @@ import {
   extractEntityNameFromPath,
   generateGAVCoordinates,
   StoredFileGeneration,
+  type Entity,
 } from '@finos/legend-storage';
 import { SecondaryOAuthClient } from './model/SecondaryOauthClient.js';
 import {
@@ -196,6 +200,11 @@ import {
   EXTERNAL_APPLICATION_NAVIGATION__generateLakehouseViewUrl,
 } from '../__lib__/LegendDataCubeNavigation.js';
 import { LEGEND_DATA_CUBE_DOCUMENTATION_KEY } from '../__lib__/LegendDataCubeDocumentation.js';
+import {
+  getLambdaParameters,
+  reconcileLambdaParameterValues,
+} from './builder/source/DataCubeLambdaParameterValuesState.js';
+import { fetchLambdaParameterEnumerations } from './builder/source/LegendQueryDataCubeSourceBuilderStateHelper.js';
 
 // NOTE: only the precise primitives which exist in the engine are listed, some members of
 // PRECISE_PRIMITIVE_TYPE (e.g. relational TIMESTAMP, Date, Time, Decimal) are not precise primitives.
@@ -235,6 +244,20 @@ const normalizeIngestColumnTypePath = (
     ? findIngestColumnPrimitiveTypePath(extractElementNameFromPath(fullPath))
     : undefined;
 };
+
+/**
+ * Result of `LegendDataCubeBuilderStore.updateBuilderWithNewSpecification`.
+ *
+ * `APPLIED`: the new specification was built and the builder reloaded.
+ * `SKIPPED`: another update was already in progress; nothing happened.
+ * `FAILED`: the reload threw -- an error has already been surfaced via
+ * `alertService`, so callers should not also warn as if this were a skip.
+ */
+export enum BuilderSpecificationUpdateResult {
+  APPLIED = 'applied',
+  SKIPPED = 'skipped',
+  FAILED = 'failed',
+}
 
 export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
   private readonly _application: LegendDataCubeApplicationStore;
@@ -1976,7 +1999,17 @@ export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
     let pmcd: V1_PureModelContext | undefined;
     let artifactColumns: { name: string; type: string }[] | undefined;
     let sdlcCoordinates: VersionedProjectData | undefined;
+    let v1DataProduct: V1_DataProduct | undefined;
+    let adHocModel: V1_PureModelContextData | undefined;
     const isSdlcOrigin = rawSource.origin instanceof RawLakehouseSdlcOrigin;
+    const dataProductPath = guaranteeNonNullable(
+      rawSource.paths[0],
+      'Data Product expected as first path in lakehouse consumer source',
+    );
+    const accessPoint = guaranteeNonNullable(
+      rawSource.paths[1],
+      'Data Product access point expected as second path in lakehouse consumer source',
+    );
 
     // find user entitled environment
     const userEntitlementEnvsPromise =
@@ -2053,6 +2086,37 @@ export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
       data.elements.push(packageableRuntime);
       pmcd = new V1_PureModelContextCombination([pointer, data]);
 
+      // Resolving the Data Product definition here is only needed to read off
+      // an access point's declared parameters (for the artifact-schema check
+      // below and for parameter defaulting/reconstruction). It must not abort
+      // DataCube creation for access points that opened fine before parameter
+      // support existed, so failures fall back to "no declared parameters"
+      // rather than propagating -- and it runs concurrently with the
+      // telemetry lookup below rather than blocking on it.
+      const v1DataProductPromise = this._depotServerClient
+        .getVersionEntity(
+          coordinates.groupId,
+          coordinates.artifactId,
+          resolveVersion(coordinates.versionId),
+          dataProductPath,
+        )
+        .then((entity: PlainObject<Entity>) =>
+          deserialize(
+            V1_dataProductModelSchema(
+              this._application.pluginManager.getPureProtocolProcessorPlugins(),
+            ),
+            entity.content,
+          ),
+        )
+        .catch((error: unknown) => {
+          assertErrorThrown(error);
+          this._application.logService.warn(
+            LogEvent.create(APPLICATION_EVENT.GENERIC_FAILURE),
+            `Can't resolve Data Product definition for parameter resolution: ${error.message}`,
+          );
+          return undefined;
+        });
+
       this._dataProductDetailsRequests.set(
         source,
         this._resolveConsumerDataProductDetails(
@@ -2070,6 +2134,8 @@ export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
             // ignore telemetry failure
           }),
       );
+
+      v1DataProduct = await v1DataProductPromise;
     } else {
       const dataProducts = dataProductPromise
         ? V1_entitlementsDataProductDetailsResponseToDataProductDetails(
@@ -2104,44 +2170,140 @@ export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
         V1_deserializePureModelContext(model),
         V1_PureModelContextData,
       );
+      v1DataProduct = data.elements.find(
+        (element): element is V1_DataProduct =>
+          element instanceof V1_DataProduct && element.path === dataProductPath,
+      );
+      adHocModel = data;
       data.elements.push(packageableRuntime);
       pmcd = data;
     }
 
-    const dataProduct = guaranteeNonNullable(
-      rawSource.paths[0],
-      'Data Product expected as first path in lakehouse consumer source',
-    );
-    const accessPoint = guaranteeNonNullable(
-      rawSource.paths[1],
-      'Data Product access point expected as second path in lakehouse consumer source',
-    );
+    const accessPointDefinition = v1DataProduct?.accessPointGroups
+      .flatMap((group) => group.accessPoints)
+      .find((ap) => ap.id === accessPoint);
+    const reportParameterResolutionFailure = (error: Error): void => {
+      this._application.logService.warn(
+        LogEvent.create(APPLICATION_EVENT.GENERIC_FAILURE),
+        `Can't resolve parameters for access point '${accessPoint}', treating it as unparameterized: ${error.message}`,
+      );
+    };
+    let parameterResolutionFailed = v1DataProduct === undefined;
+    let accessPointParameters: V1_Variable[];
+    try {
+      accessPointParameters =
+        accessPointDefinition instanceof V1_LakehouseAccessPoint
+          ? getLambdaParameters(
+              accessPointDefinition.func,
+              this._application.pluginManager.getPureProtocolProcessorPlugins(),
+            )
+          : [];
+    } catch (error) {
+      assertErrorThrown(error);
+      reportParameterResolutionFailure(error);
+      accessPointParameters = [];
+      parameterResolutionFailed = true;
+    }
+    const safeReconcileLambdaParameterValues = (
+      existingValues: V1_ValueSpecification[],
+    ): { variable: V1_Variable; valueSpec: V1_ValueSpecification }[] => {
+      try {
+        return reconcileLambdaParameterValues(
+          accessPointParameters,
+          existingValues,
+        );
+      } catch (error) {
+        assertErrorThrown(error);
+        reportParameterResolutionFailure(error);
+        parameterResolutionFailed = true;
+        return [];
+      }
+    };
+
     if (rawSource.query) {
       source.query = await this.parseValueSpecification(
         guaranteeNonNullable(rawSource.query),
         false,
       );
+      if (
+        source.query instanceof V1_ClassInstance &&
+        source.query.value instanceof V1_DataProductAccessor &&
+        source.query.value.path.length === 2 &&
+        source.query.value.path[0] === dataProductPath &&
+        source.query.value.path[1] === accessPoint
+      ) {
+        const accessor = source.query.value;
+        source.parameterValues = safeReconcileLambdaParameterValues(
+          accessor.parameters,
+        );
+        // `reconcileLambdaParameterValues` fills in default values for any
+        // parameters missing from the parsed accessor (e.g. a bare
+        // `#P{dp.ap}#` link from Marketplace, or an access point that has
+        // since gained new parameters since this query was last built) --
+        // but only into `source.parameterValues`. Without writing those
+        // defaults back into the accessor itself, the query actually sent
+        // to the engine would still carry too few arguments (and fail
+        // server-side) while "Edit Parameters" shows the defaults as if
+        // they were already applied. Skip this, though, if parameter
+        // resolution itself failed: `source.parameterValues` falling back
+        // to `[]` in that case must not be mistaken for "this access point
+        // has no parameters" and used to wipe out the parsed call's real
+        // arguments.
+        if (!parameterResolutionFailed) {
+          accessor.parameters = source.parameterValues.map(
+            (entry) => entry.valueSpec,
+          );
+        }
+      }
     } else {
+      source.parameterValues = safeReconcileLambdaParameterValues([]);
       const query = new V1_ClassInstance();
       query.type = V1_ClassInstanceType.DATA_PRODUCT_ACCESSOR;
       const dataProductAccessor = new V1_DataProductAccessor();
-      dataProductAccessor.path = [dataProduct, accessPoint];
-      dataProductAccessor.parameters = [];
+      dataProductAccessor.path = [dataProductPath, accessPoint];
+      dataProductAccessor.parameters = source.parameterValues.map(
+        (entry) => entry.valueSpec,
+      );
       query.value = dataProductAccessor;
       source.query = query;
     }
 
-    // The artifact schema only applies if the parsed query is the unmodified accessor (rawSource.query is always populated).
-    const isBareDataProductAccessorQuery =
+    if (source.parameterValues.length > 0) {
+      source.parameterEnumerations = await fetchLambdaParameterEnumerations(
+        accessPointParameters,
+        {
+          sdlcCoordinates,
+          localModel: adHocModel,
+          depotServerClient: this._depotServerClient,
+          plugins:
+            this._application.pluginManager.getPureProtocolProcessorPlugins(),
+          onResolutionFailure: (enumerationPath, error) => {
+            this._application.logService.warn(
+              LogEvent.create(APPLICATION_EVENT.GENERIC_FAILURE),
+              `Can't resolve enumeration '${enumerationPath}' for access point parameter: ${error.message}`,
+            );
+          },
+        },
+      );
+    }
+
+    // The artifact schema only applies if the parsed query is a direct accessor call on
+    // this access point (as opposed to e.g. a hand-edited query). Note this is independent
+    // of whether the accessor call carries parameters: an access point's column schema is
+    // fixed by its declared return type and does not vary with the parameter *values*
+    // passed at call time, so the artifact schema remains valid and should still be
+    // preferred over a live `_getLambdaRelationType` compile call (which does not currently
+    // support parameterized `V1_DataProductAccessor` queries server-side).
+    const isDirectDataProductAccessorQuery =
       source.query instanceof V1_ClassInstance &&
       source.query.type === V1_ClassInstanceType.DATA_PRODUCT_ACCESSOR &&
       source.query.value instanceof V1_DataProductAccessor &&
       source.query.value.path.length === 2 &&
-      source.query.value.path[0] === dataProduct &&
-      source.query.value.path[1] === accessPoint &&
-      source.query.value.parameters.length === 0;
+      source.query.value.path[0] === dataProductPath &&
+      source.query.value.path[1] === accessPoint;
+    source.isDirectAccessorQuery = isDirectDataProductAccessorQuery;
 
-    if (sdlcCoordinates && isBareDataProductAccessorQuery) {
+    if (sdlcCoordinates && isDirectDataProductAccessorQuery) {
       try {
         const storeProject = new StoreProjectData();
         storeProject.groupId = sdlcCoordinates.groupId;
@@ -2151,13 +2313,13 @@ export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
             storeProject,
             resolveVersion(sdlcCoordinates.versionId),
             V1_DATA_PRODUCT_ELEMENT_PROTOCOL_TYPE,
-            dataProduct,
+            dataProductPath,
           )
         ).map((rawFile) =>
           StoredFileGeneration.serialization.fromJson(rawFile),
         );
-        const content = files.find((file) => file.path === dataProduct)?.file
-          .content;
+        const content = files.find((file) => file.path === dataProductPath)
+          ?.file.content;
         if (content) {
           const artifact = V1_DataProductArtifact.serialization.fromJson(
             JSON.parse(content) as PlainObject,
@@ -2183,6 +2345,31 @@ export class LegendDataCubeDataCubeEngine extends DataCubeEngine {
     }
 
     return { model: V1_serializePureModelContext(pmcd), artifactColumns };
+  }
+
+  /**
+   * Re-generate the access point accessor query grammar for a Lakehouse
+   * Consumer source given a (possibly edited) set of parameter values. Used
+   * to let users change parameter values mid-session: the resulting code is
+   * fed through the same `updateBuilderWithNewSpecification` reload path
+   * used for manual source query edits.
+   */
+  async buildLakehouseConsumerAccessorQueryCode(
+    source: LakehouseConsumerDataCubeSource,
+    parameterValues: {
+      variable: V1_Variable;
+      valueSpec: V1_ValueSpecification;
+    }[],
+  ): Promise<string> {
+    const query = new V1_ClassInstance();
+    query.type = V1_ClassInstanceType.DATA_PRODUCT_ACCESSOR;
+    const dataProductAccessor = new V1_DataProductAccessor();
+    dataProductAccessor.path = source.paths;
+    dataProductAccessor.parameters = parameterValues.map(
+      ({ valueSpec }) => valueSpec,
+    );
+    query.value = dataProductAccessor;
+    return this.getValueSpecificationCode(query);
   }
 
   // ---------------------------------- APPLICATION ----------------------------------

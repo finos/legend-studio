@@ -38,6 +38,7 @@ import {
   LakehouseDataProductSearchResultDetails,
   type DataProductSearchResult,
 } from '@finos/legend-server-marketplace';
+import { LambdaParameterValueRow } from '../LambdaParameterValueRow.js';
 
 const renderDataProductLabel = (
   title: string | undefined,
@@ -402,6 +403,26 @@ export const LakehouseConsumerDataCubeSourceBuilder: React.FC<{
             />
           </div>
         )}
+        {sourceBuilder.showQueryEditor &&
+          sourceBuilder.parametersState.parameters.length > 0 && (
+            <div className="query-setup__wizard__group mt-2">
+              <div className="query-setup__wizard__group__title">
+                Parameters
+              </div>
+              <div className="h-50 mt-1 w-full overflow-auto">
+                {sourceBuilder.parametersState.parameters.map((variable) => (
+                  <LambdaParameterValueRow
+                    key={variable.name}
+                    parametersState={sourceBuilder.parametersState}
+                    variable={variable}
+                    setParameterValue={(name, value) =>
+                      sourceBuilder.setParameterValue(name, value)
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         {sourceBuilder.warehouse && sourceBuilder.showQueryEditor && (
           <div className="query-setup__wizard__group">
             <div className="query-setup__wizard__group__title">Query</div>

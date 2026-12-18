@@ -579,6 +579,18 @@ const DataCubeScreen = observer(
       accessPointState.apgState.access === AccessPointGroupAccess.NO_ACCESS ||
       accessPointState.apgState.access === AccessPointGroupAccess.DENIED;
 
+    // A parameterized access point's column schema is only looked up from
+    // the stored artifact when SDLC coordinates are available; an ad-hoc
+    // data product instead falls back to a live `_getLambdaRelationType`
+    // compile call on the accessor, which doesn't support parameterized
+    // `V1_DataProductAccessor` queries server-side -- and that call runs
+    // during the DataCube's first `processSource`, before the parameter
+    // prompt ever gets a chance to appear. Keep the button disabled here
+    // rather than let the user hit an opaque "DataCube Creation Failure".
+    const isParameterizedWithoutSdlcCoordinates =
+      accessPointState.isParameterized &&
+      !(dataProductOrigin instanceof V1_SdlcDeploymentDataProductOrigin);
+
     return (
       <div className="data-product__viewer__tab-screen">
         {!resolvedUserEnv && (
@@ -604,15 +616,15 @@ const DataCubeScreen = observer(
           tabIndex={-1}
           disabled={
             hasNoAccess ||
-            accessPointState.isParameterized ||
-            !(selectedEnvironment ?? resolvedUserEnv)
+            !(selectedEnvironment ?? resolvedUserEnv) ||
+            isParameterizedWithoutSdlcCoordinates
           }
           className="data-product__viewer__tab-screen__btn"
           title={
             hasNoAccess
               ? 'You do not have access to this access point group. Please request access first.'
-              : accessPointState.isParameterized
-                ? 'Open in Datacube is not available for parameterized access points'
+              : isParameterizedWithoutSdlcCoordinates
+                ? 'Open in Datacube is not available for parameterized access points on an ad-hoc data product.'
                 : 'Open in Datacube'
           }
         >

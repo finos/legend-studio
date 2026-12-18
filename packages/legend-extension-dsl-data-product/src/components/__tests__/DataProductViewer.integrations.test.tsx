@@ -594,12 +594,10 @@ describe('DataProductViewer', () => {
   });
 
   describe('Parameterized access point guard', () => {
-    const parameterizedDatacubeTitle =
-      'Open in Datacube is not available for parameterized access points';
     const parameterizedQueryTitle =
       'Open in Legend Query is not available for parameterized access points';
 
-    test('Datacube tab button is disabled with an explanatory title for a parameterized access point', async () => {
+    test('Datacube tab button is enabled for a parameterized access point', async () => {
       const mockLiteContracts: V1_LiteDataContract[] = [
         {
           description: 'Test approved contract',
@@ -692,8 +690,102 @@ describe('DataProductViewer', () => {
         name: 'Datacube',
       });
       fireEvent.click(dataCubeTab);
+      const openDataCubeBtn = await screen.findByTitle('Open in Datacube');
+      expect(openDataCubeBtn).toBeDefined();
+      expect(openDataCubeBtn.hasAttribute('disabled')).toBe(false);
+      fireEvent.click(openDataCubeBtn);
+      expect(openDataCubeMock).toHaveBeenCalled();
+    });
+
+    test('Datacube tab button is disabled with an explanatory title for a parameterized access point on an ad-hoc data product', async () => {
+      const mockLiteContracts: V1_LiteDataContract[] = [
+        {
+          description: 'Test approved contract',
+          guid: 'test-approved-contract-id',
+          version: 0,
+          state: V1_ContractState.COMPLETED,
+          members: [],
+          consumer: {
+            _type: V1_OrganizationalScopeType.AdHocTeam,
+            users: [
+              {
+                name: 'test-consumer-user-id',
+                type: V1_UserType.WORKFORCE_USER,
+              },
+            ],
+          },
+          createdBy: 'test-user',
+          createdAt: '2025-12-22T15:18:41.998+00:00',
+          resourceId: 'MOCK_ADHOC_DATAPRODUCT',
+          resourceType: V1_ResourceType.ACCESS_POINT_GROUP,
+          deploymentId: 22222,
+          accessPointGroup: 'GROUP1',
+        },
+      ];
+
+      const mockDataContracts: V1_DataContract[] = [
+        {
+          description: 'Test approved contract',
+          guid: 'test-approved-contract-id',
+          version: 0,
+          state: V1_ContractState.COMPLETED,
+          members: [],
+          consumer: {
+            _type: V1_OrganizationalScopeType.AdHocTeam,
+            users: [
+              {
+                name: 'test-consumer-user-id',
+                type: V1_UserType.WORKFORCE_USER,
+              },
+            ],
+          },
+          createdBy: 'test-user',
+          createdAt: '2025-12-22T15:18:41.998+00:00',
+          resource: {
+            _type: V1_AccessPointGroupReferenceType.AccessPointGroupReference,
+            accessPointGroup: 'GROUP1',
+            dataProduct: {
+              name: 'MOCK_ADHOC_DATAPRODUCT',
+              owner: {
+                appDirId: 22222,
+              },
+            },
+          },
+        },
+      ];
+
+      const openDataCubeMock = jest.fn();
+      const { dataProductDataAccessState } =
+        await setupLakehouseDataProductTest(
+          mockSDLCDataProductParameterizedAP,
+          mockEntitlementsAdHocDataProduct,
+          mockLiteContracts,
+          mockDataContracts,
+          undefined,
+          undefined,
+          { openDataCube: openDataCubeMock },
+        );
+
+      await screen.findByText('Mock SDLC Data Product');
+      await screen.findByText('Customer demographics data access point');
+
+      act(() => {
+        dataProductDataAccessState?.setLakehouseIngestEnvironmentSummaries([
+          IngestDeploymentServerConfig.serialization.fromJson({
+            ingestServerUrl: 'https://dev-test.example.com',
+            ingestEnvironmentUrn: 'urn:dev:test',
+            environmentName: 'Development',
+            environmentClassification: 'FULL',
+          }),
+        ]);
+      });
+
+      const dataCubeTab = await screen.findByRole('tab', {
+        name: 'Datacube',
+      });
+      fireEvent.click(dataCubeTab);
       const openDataCubeBtn = await screen.findByTitle(
-        parameterizedDatacubeTitle,
+        'Open in Datacube is not available for parameterized access points on an ad-hoc data product.',
       );
       expect(openDataCubeBtn).toBeDefined();
       expect(openDataCubeBtn.hasAttribute('disabled')).toBe(true);

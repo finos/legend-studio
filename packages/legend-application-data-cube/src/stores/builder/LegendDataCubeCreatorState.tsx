@@ -49,6 +49,7 @@ import {
 } from '../../__lib__/LegendDataCubeEvent.js';
 import { LakehouseProducerDataCubeSourceBuilderState } from './source/LakehouseProducerDataCubeSourceBuilderState.js';
 import { LakehouseConsumerDataCubeSourceBuilderState } from './source/LakehouseConsumerDataCubeSourceBuilderState.js';
+import { LakehouseConsumerDataCubeSource } from '../model/LakehouseConsumerDataCubeSource.js';
 
 const DEFAULT_SOURCE_TYPE = LegendDataCubeSourceBuilderType.LEGEND_QUERY;
 
@@ -167,6 +168,12 @@ export class LegendDataCubeCreatorState {
         `Can't generate DataCube: source is not valid`,
       );
     }
+    // `sourceData` is only ever passed in when materializing a DataCube from
+    // an externally-provided source (e.g. a URL from Marketplace, which never
+    // collects parameter values itself) -- as opposed to the interactive
+    // source builder, which already lets the user set parameters before
+    // reaching this point.
+    const isExternalSource = sourceData !== undefined;
 
     this.finalizeState.inProgress();
     this._store.markDataCubeLoadStart(DATA_CUBE_OPEN_KIND.NEW);
@@ -174,7 +181,34 @@ export class LegendDataCubeCreatorState {
     try {
       sourceData = sourceData ?? (await sourceBuilder.generateSourceData());
       try {
-        const source = await this._engine.processSource(sourceData);
+        let source = await this._engine.processSource(sourceData);
+        if (
+          isExternalSource &&
+          source instanceof LakehouseConsumerDataCubeSource &&
+          source.parameterValues.length > 0 &&
+          source.isDirectAccessorQuery
+        ) {
+          const finalParameterValues =
+            await this._store.promptForLakehouseConsumerParameters(
+              source.parameterValues,
+              source.parameterEnumerations,
+            );
+          if (!finalParameterValues) {
+            this.display.open();
+            this.finalizeState.fail();
+            return;
+          }
+          // NOTE: `code` is grammar text, re-parsed by processSource via the
+          // engine's `#P{...}#` accessor grammar parser.
+          const code =
+            await this._engine.buildLakehouseConsumerAccessorQueryCode(
+              source,
+              finalParameterValues,
+            );
+          // Clone rather than mutate the caller-supplied sourceData object.
+          sourceData = { ...sourceData, query: code };
+          source = await this._engine.processSource(sourceData);
+        }
         const specification = await this._engine.generateBaseSpecification(
           sourceData,
           source,

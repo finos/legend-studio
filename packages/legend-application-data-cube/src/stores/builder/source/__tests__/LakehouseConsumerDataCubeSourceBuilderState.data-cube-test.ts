@@ -18,9 +18,16 @@ import { expect, jest, test } from '@jest/globals';
 import { ApplicationStore } from '@finos/legend-application';
 import {
   V1_AdHocDeploymentDataProductOrigin,
+  type V1_EntitlementsDataProductLite,
   V1_EntitlementsLakehouseEnvironmentType,
+  V1_GenericType,
+  V1_Multiplicity,
+  V1_RawLambda,
   V1_SdlcDeploymentDataProductOrigin,
+  V1_serializeValueSpecification,
+  V1_Variable,
 } from '@finos/legend-graph';
+import { _type } from '@finos/legend-data-cube';
 import { guaranteeNonNullable, type PlainObject } from '@finos/legend-shared';
 import { createSpy, unitTest } from '@finos/legend-shared/test';
 import { LegendDataCubePluginManager } from '../../../../application/LegendDataCubePluginManager.js';
@@ -38,9 +45,16 @@ jest.mock('../../../LegendDataCubeDuckDBEngine', () => ({
   })),
 }));
 
-// the code editor needs Monaco, which a state test has no use for
+// the code editor needs Monaco, which a state test has no use for; stub just
+// enough of it (code storage) for tests that check the regenerated query
+// text or that it gets cleared on a failed access point selection
 jest.mock('../../LegendDataCubeCodeEditorState.js', () => ({
-  LegendDataCubeCodeEditorState: class {},
+  LegendDataCubeCodeEditorState: class {
+    code = '';
+    initialize(code: string) {
+      this.code = code;
+    }
+  },
 }));
 
 const TEST_DATA__searchRow = (id: string): PlainObject => ({
@@ -133,6 +147,7 @@ const buildState = async (marketplaceUrl?: string) => {
   });
   return {
     baseStore,
+    builderStore,
     state: new LakehouseConsumerDataCubeSourceBuilderState(
       baseStore.application,
       builderStore.engine,
@@ -401,5 +416,127 @@ test(
       'test-access-token',
     );
     expect(state.searchResults).toEqual([]);
+  },
+);
+
+const TEST_DATA__sdlcOrigin: PlainObject = {
+  type: 'SdlcDeployment',
+  group: 'g',
+  artifact: 'a',
+  version: '1.0.0',
+};
+
+const buildVariable = (name: string, typeFullPath: string): V1_Variable => {
+  const variable = new V1_Variable();
+  variable.name = name;
+  variable.multiplicity = new V1_Multiplicity(1, 1);
+  const genericType = new V1_GenericType();
+  genericType.rawType = _type(typeFullPath);
+  variable.genericType = genericType;
+  return variable;
+};
+
+const buildAccessPointFunc = (parameters: V1_Variable[] = []): V1_RawLambda => {
+  const func = new V1_RawLambda();
+  func.body = [];
+  func.parameters = parameters.map((variable) =>
+    V1_serializeValueSpecification(variable, []),
+  );
+  return func;
+};
+
+// A declared parameter with no generic type at all -- triggers the same
+// failure as an access point whose parameter type can't be read (e.g. a
+// non-V1_PackageableType parameter), without having to construct one.
+const buildMalformedAccessPointFunc = (): V1_RawLambda => {
+  const func = new V1_RawLambda();
+  func.body = [];
+  func.parameters = [
+    {
+      _type: 'var',
+      name: 'bad',
+      multiplicity: { lowerBound: 1, upperBound: 1 },
+    },
+  ];
+  return func;
+};
+
+const selectDataProductAndWarehouse = (
+  state: LakehouseConsumerDataCubeSourceBuilderState,
+): void => {
+  const dataProducts = TEST_DATA__dataProductDetails(TEST_DATA__sdlcOrigin)
+    .dataProducts as PlainObject[];
+  state.setSelectedDataProduct(
+    guaranteeNonNullable(
+      dataProducts[0],
+    ) as unknown as V1_EntitlementsDataProductLite,
+  );
+  state.setWarehouse('TEST_WAREHOUSE');
+};
+
+test(
+  unitTest('isValid is false while a parameter-value regeneration is pending'),
+  async () => {
+    const { builderStore, state } = await buildState();
+    selectDataProductAndWarehouse(state);
+    const variable = buildVariable('a', 'Integer');
+    state.setAccessPointFuncs(
+      new Map([['AP1', buildAccessPointFunc([variable])]]),
+    );
+    state.setSelectedAccessPoint(['AP1', 'AP1 title']);
+    state.parametersState.initialize([variable]);
+
+    let resolveCode: (code: string) => void = () => {};
+    createSpy(builderStore.engine, 'getValueSpecificationCode').mockReturnValue(
+      new Promise((resolve) => {
+        resolveCode = resolve;
+      }),
+    );
+
+    const regenerate = state.regenerateQuery();
+    expect(state.queryRegenerationState.isInProgress).toBe(true);
+    expect(state.isValid).toBe(false);
+
+    resolveCode('#P{dp.AP1}#(0)');
+    await regenerate;
+
+    expect(state.queryRegenerationState.isInProgress).toBe(false);
+    expect(state.isValid).toBe(true);
+  },
+);
+
+test(
+  unitTest(
+    "A failed access point selection resets state instead of leaving the previous one's query/parameters",
+  ),
+  async () => {
+    const { builderStore, state } = await buildState();
+    selectDataProductAndWarehouse(state);
+    createSpy(
+      builderStore.engine,
+      'getValueSpecificationCode',
+    ).mockResolvedValue('#P{dp.AP1}#(0)');
+    state.setAccessPointFuncs(
+      new Map([
+        ['AP1', buildAccessPointFunc([buildVariable('a', 'Integer')])],
+        ['AP2', buildMalformedAccessPointFunc()],
+      ]),
+    );
+
+    state.setSelectedAccessPoint(['AP1', 'AP1 title']);
+    await state.initializeQuery();
+    expect(state.selectedAccessPoint?.[0]).toBe('AP1');
+    expect(state.codeEditorState.code).toBe('#P{dp.AP1}#(0)');
+    expect(state.isValid).toBe(true);
+
+    state.setSelectedAccessPoint(['AP2', 'AP2 title']);
+    await expect(state.initializeQuery()).rejects.toThrow();
+
+    // AP1's query/parameters must not stick around -- isValid must not be
+    // true while the selection (AP2) doesn't match what's displayed (AP1).
+    expect(state.selectedAccessPoint).toBeUndefined();
+    expect(state.parametersState.parameters).toEqual([]);
+    expect(state.codeEditorState.code).toBe('');
+    expect(state.isValid).toBe(false);
   },
 );
