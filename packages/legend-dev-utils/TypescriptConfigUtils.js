@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { sep, resolve, dirname } from 'path';
+import { sep, resolve, dirname, relative, isAbsolute } from 'path';
 import { execSync } from 'child_process';
 import { lstatSync, existsSync } from 'fs';
 import { parse } from 'jsonc-parser';
@@ -107,14 +107,32 @@ export const resolveFullTsConfigWithoutValidation = (fullTsConfigPath) => {
   return tsConfig;
 };
 
+const toRelativeConfigPath = (configDir, entry) => {
+  if (typeof entry !== 'string' || !isAbsolute(entry)) {
+    return entry;
+  }
+  const relPath = relative(configDir, entry) || '.';
+  return sep === '/' ? relPath : relPath.replaceAll(sep, '/');
+};
+
 /**
  * This method uses `tsc` to resolve the full config
  * but because it uses `tsc` it will also do validation.
  */
-export const resolveFullTsConfig = (fullTsConfigPath) =>
-  JSON.parse(
+export const resolveFullTsConfig = (fullTsConfigPath) => {
+  const configDir = dirname(resolve(fullTsConfigPath));
+  const config = JSON.parse(
     execSync(`tsc -p ${fullTsConfigPath} --showConfig`, {
       encoding: 'utf-8',
-      cwd: dirname(fullTsConfigPath),
+      cwd: configDir,
     }),
   );
+  for (const key of ['exclude', 'include', 'files']) {
+    if (Array.isArray(config[key])) {
+      config[key] = config[key].map((entry) =>
+        toRelativeConfigPath(configDir, entry),
+      );
+    }
+  }
+  return config;
+};

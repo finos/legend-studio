@@ -15,7 +15,9 @@
  */
 
 import { test, expect } from '@jest/globals';
-import { resolve } from 'path';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, resolve } from 'path';
 import {
   getTsConfigJSON,
   resolveFullTsConfig,
@@ -101,3 +103,24 @@ test(unitTest('Parse Typescript config non-recursively'), () => {
     ),
   ).toThrow();
 });
+
+test(
+  unitTest('Relativize default exclude paths emitted by tsc --showConfig'),
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), 'legend-tsconfig-'));
+    try {
+      const tsConfigPath = join(dir, 'tsconfig.json');
+      writeFileSync(join(dir, 'package.json'), '{}');
+      writeFileSync(
+        tsConfigPath,
+        JSON.stringify({
+          compilerOptions: { outDir: 'lib', resolveJsonModule: true },
+          include: ['package.json'],
+        }),
+      );
+      expect(resolveFullTsConfig(tsConfigPath).exclude).toEqual(['lib']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
