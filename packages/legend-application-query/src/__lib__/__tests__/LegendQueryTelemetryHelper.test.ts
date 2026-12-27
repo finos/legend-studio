@@ -138,3 +138,44 @@ describe(unitTest('LegendQueryTelemetryHelper - query creator'), () => {
     },
   );
 });
+
+describe(
+  unitTest('LegendQueryTelemetryHelper - query attribute alias enrichment'),
+  () => {
+    test(unitTest('logs the success event with the query identity'), () => {
+      const { service, calls } = buildTelemetryStub();
+      LegendQueryTelemetryHelper.logEvent_QueryAttributeAliasEnrichmentSucceeded(
+        service,
+        { query: sampleQuery },
+      );
+      expect(calls).toEqual([
+        {
+          event:
+            LEGEND_QUERY_APP_EVENT.QUERY_ATTRIBUTE_ALIAS_ENRICHMENT__SUCCESS,
+          data: { query: sampleQuery },
+        },
+      ]);
+    });
+
+    test(unitTest('logs the failure event with the error fields'), () => {
+      const { service, calls } = buildTelemetryStub();
+      const data = {
+        query: sampleQuery,
+        errorMessage: 'Forbidden',
+        errorName: 'Network Client Error',
+        httpStatus: 403,
+      };
+      LegendQueryTelemetryHelper.logEvent_QueryAttributeAliasEnrichmentFailed(
+        service,
+        data,
+      );
+      expect(calls).toEqual([
+        {
+          event:
+            LEGEND_QUERY_APP_EVENT.QUERY_ATTRIBUTE_ALIAS_ENRICHMENT__FAILURE,
+          data,
+        },
+      ]);
+    });
+  },
+);

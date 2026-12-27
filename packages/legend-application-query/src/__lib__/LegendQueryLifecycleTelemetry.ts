@@ -54,6 +54,19 @@ export const buildQueryIdentity = (query: LightQuery): Query_TelemetryData => ({
 });
 
 /**
+ * Builds the payload for a failed query attribute alias enrichment, the call
+ * made to the exec server after a query is created or updated. Unlike the other
+ * lifecycle failures, the query was saved, so its full identity is known.
+ */
+export const buildQueryAttributeAliasEnrichmentFailureData = (
+  query: LightQuery,
+  error: Error,
+): QueryLifecycleFailure_TelemetryData => ({
+  ...buildQueryIdentity(query),
+  ...buildTelemetryErrorFields(error),
+});
+
+/**
  * Builds the payload for a failed *create*.
  *
  * Separate from {@link buildQueryLifecycleFailureData} because a failed create
